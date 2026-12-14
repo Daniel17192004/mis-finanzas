@@ -72,13 +72,29 @@ async function pull(userId: string, cloud: { data: unknown; updated_at: string }
   saveState({ owner: userId, lastSyncedAt: cloud.updated_at, dirtyAt: null, lastHash: hash })
 }
 
+/** El teléfono tiene datos de antes de iniciar sesión y la cuenta está vacía: hay que preguntar si son de esta persona. */
+export class NeedsAdoptChoice extends Error {
+  constructor() {
+    super('Este teléfono ya tiene datos guardados.')
+    this.name = 'NeedsAdoptChoice'
+  }
+}
+
+async function hasLocalData(): Promise<boolean> {
+  const settings = await db.settings.get('app')
+  if (!settings) return false
+  if (settings.income.grossCents > 0) return true
+  const counts = await Promise.all([db.recurring.count(), db.expenses.count(), db.debts.count()])
+  return counts.some((c) => c > 0)
+}
+
 const isNetworkError = (e: unknown) => /fetch|network|load failed/i.test(String((e as Error)?.message ?? e))
 
 /**
  * Sincronización al iniciar sesión o abrir la app.
  * Si no hay internet y los datos del teléfono son de este usuario, sigue con lo local.
  */
-export async function initialSync(userId: string): Promise<void> {
+export async function initialSync(userId: string, adopt?: 'keep' | 'discard'): Promise<void> {
   const state = loadState()
   let cloud: Awaited<ReturnType<typeof fetchCloud>>
   try {
@@ -93,6 +109,13 @@ export async function initialSync(userId: string): Promise<void> {
     throw new Error(isNetworkError(e) ? 'Necesitas internet para abrir tu cuenta por primera vez en este teléfono.' : 'No se pudieron bajar tus datos. Inténtalo de nuevo.', { cause: e })
   }
   const action = decideSync(state, userId, cloud?.updated_at ?? null)
+  if (action === 'push' && state.owner === null) {
+    if (adopt === 'discard') await clearLocal()
+    else if (adopt !== 'keep' && (await hasLocalData())) {
+      setStatus('idle')
+      throw new NeedsAdoptChoice()
+    }
+  }
   if (action === 'reset' || action === 'reset-pull') {
     await clearLocal()
     saveState({ ...EMPTY_SYNC_STATE, owner: userId })

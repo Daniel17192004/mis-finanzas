@@ -18,7 +18,7 @@ import { Onboarding } from './pages/Onboarding'
 import { Login } from './pages/Login'
 import { cloudEnabled } from './cloud/client'
 import { useSession } from './cloud/useAuth'
-import { initialSync, startAutoSync, stopAutoSync } from './cloud/sync'
+import { initialSync, NeedsAdoptChoice, startAutoSync, stopAutoSync } from './cloud/sync'
 
 const TABS: Tab[] = ['inicio', 'gastos', 'deudas', 'plan']
 const tabFromHash = (): Tab => {
@@ -29,11 +29,11 @@ const tabFromHash = (): Tab => {
 let initFor: string | null | undefined
 let initPromise: Promise<void> | null = null
 /** Sincroniza con la cuenta (si hay), crea la configuración la primera vez y prepara los meses hasta hoy. */
-function initApp(userId: string | null): Promise<void> {
-  if (initPromise === null || initFor !== userId) {
+function initApp(userId: string | null, adopt?: 'keep' | 'discard'): Promise<void> {
+  if (initPromise === null || initFor !== userId || adopt) {
     initFor = userId
     initPromise = (async () => {
-      if (userId) await initialSync(userId)
+      if (userId) await initialSync(userId, adopt)
       await seedIfEmpty(db)
       await ensureMonthsUpToNow(db)
     })()
@@ -57,10 +57,12 @@ export default function App() {
   useApplyTheme(settings?.theme)
 
   const waitingLogin = cloudEnabled && !session
+  const [askAdopt, setAskAdopt] = useState(false)
+  const [adopt, setAdopt] = useState<'keep' | 'discard' | undefined>(undefined)
   useEffect(() => {
     if (waitingLogin) return
     let cancelled = false
-    initApp(userId)
+    initApp(userId, adopt)
       .then(() => {
         if (cancelled) return
         setInitError(null)
@@ -68,8 +70,9 @@ export default function App() {
         if (userId) startAutoSync(userId)
       })
       .catch((err: unknown) => {
-        console.error(err)
         if (cancelled) return
+        if (err instanceof NeedsAdoptChoice) return setAskAdopt(true)
+        console.error(err)
         setInitError(
           err instanceof Error && err.message.startsWith('Necesitas') ? err.message : 'No se pudo abrir la app. Revisa tu conexión e inténtalo de nuevo.',
         )
@@ -78,7 +81,7 @@ export default function App() {
       cancelled = true
       stopAutoSync()
     }
-  }, [userId, waitingLogin])
+  }, [userId, waitingLogin, adopt])
 
   // Al volver a la app (por ejemplo, al día siguiente), prepara el mes nuevo si cambió.
   useEffect(() => {
@@ -113,6 +116,24 @@ export default function App() {
         <Toaster />
         <Login />
       </>
+    )
+  }
+  if (askAdopt && !adopt) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-4 px-5 pt-safe pb-[max(env(safe-area-inset-bottom),1.5rem)]">
+        <LogoMark width={56} height={56} className="rounded-2xl shadow-xl" />
+        <h1 className="mt-2 text-[28px] leading-tight font-extrabold tracking-tight">Este teléfono ya tiene datos guardados</h1>
+        <p className="text-[15px] leading-relaxed text-muted">
+          Tu cuenta está vacía, pero en este teléfono hay gastos o configuración de antes. ¿Son tuyos?
+        </p>
+        <button type="button" className="mt-4 min-h-12 rounded-2xl bg-primary px-5 py-3 font-bold text-on-primary" onClick={() => setAdopt('keep')}>
+          Sí, son míos: guardarlos en mi cuenta
+        </button>
+        <button type="button" className="min-h-12 rounded-2xl bg-subtle px-5 py-3 font-bold text-ink ring-1 ring-line" onClick={() => setAdopt('discard')}>
+          No, empezar desde cero
+        </button>
+        <p className="text-center text-xs text-faint">Si eliges empezar desde cero, esos datos se borran de este teléfono.</p>
+      </main>
     )
   }
   if (initError) {
