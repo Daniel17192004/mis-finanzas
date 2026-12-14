@@ -1,7 +1,9 @@
 import type { BudgetRule, Category } from '../lib/types'
 import { applyPayment } from '../lib/debts'
-import { dateInMonth, monthOfISO } from '../lib/months'
-import type { Debt, Expense, ExpenseKind, FinanzasDB, Goal, IncomeTemplate, MovementDetail, Profile, RecurringExpense, Settings } from './schema'
+import { compareMonths, dateInMonth, monthOfISO } from '../lib/months'
+import { cuotaForMonth } from '../lib/installments'
+import { cuotaConcept } from './recurring'
+import type { Debt, Expense, ExpenseKind, FinanzasDB, Goal, IncomeTemplate, Installment, MovementDetail, Profile, RecurringExpense, Settings } from './schema'
 
 export class UserError extends Error {}
 
@@ -68,6 +70,9 @@ export async function updateExpense(database: FinanzasDB, id: number, input: Exp
     if (!current) throw new UserError('Ese gasto ya no existe.')
     if (current.debtPaymentId !== undefined || current.fundMovementId !== undefined || current.goalId !== undefined) {
       throw new UserError('Este gasto viene de un pago de deuda o de un aporte de ahorro. Edítalo desde su sección.')
+    }
+    if (current.installmentId !== undefined) {
+      throw new UserError('Esta es la cuota de una compra diferida. Se maneja desde Deudas → Diferidos.')
     }
     await database.expenses.update(id, {
       concept: input.concept,
@@ -300,6 +305,59 @@ export async function deleteFundMovement(database: FinanzasDB, id: number): Prom
 }
 
 export type { Expense }
+
+// ---------- Compras diferidas ----------
+
+export type InstallmentInput = Omit<Installment, 'id' | 'trackFrom' | 'createdAt'>
+
+/**
+ * Registra una compra diferida. Las cuotas se registran solas como gasto fijo
+ * desde el mes actual (las de meses pasados no se inventan: ya las pagaste o ya las anotaste).
+ */
+export async function addInstallment(database: FinanzasDB, input: InstallmentInput, currentMonth: string): Promise<number> {
+  if (input.totalCents <= 0) throw new UserError('El valor de la compra debe ser mayor a $0.')
+  if (!Number.isInteger(input.months) || input.months < 1 || input.months > 72) throw new UserError('Las cuotas deben ser entre 1 y 72.')
+  if (input.ratePct < 0 || input.ratePct > 60) throw new UserError('El interés debe estar entre 0 % y 60 %.')
+  const trackFrom = compareMonths(input.firstMonth, currentMonth) > 0 ? input.firstMonth : currentMonth
+  return must(await database.transaction('rw', [database.installments, database.expenses, database.initializedMonths], async () => {
+    const id = must(await database.installments.add({ ...input, trackFrom, createdAt: Date.now() }))
+    // Si el mes actual ya se preparó, agrega su cuota de una vez.
+    const c = cuotaForMonth(input, currentMonth)
+    if (c && compareMonths(currentMonth, trackFrom) >= 0 && (await database.initializedMonths.get(currentMonth))) {
+      await database.expenses.add({
+        month: currentMonth,
+        date: dateInMonth(currentMonth, input.day),
+        concept: cuotaConcept(input.concept, c.index, input.months),
+        amountCents: c.cents,
+        category: input.category,
+        kind: 'fijo',
+        installmentId: id,
+        createdAt: Date.now(),
+      })
+    }
+    return id
+  }))
+}
+
+/**
+ * Borra una compra diferida (por error o porque la terminaste de pagar antes).
+ * Las cuotas ya registradas hasta hoy se quedan en tu historial; las que tienen fecha después de hoy se quitan.
+ */
+export async function deleteInstallment(database: FinanzasDB, id: number, today: string): Promise<void> {
+  await database.transaction('rw', database.installments, database.expenses, async () => {
+    await database.expenses
+      .where('installmentId')
+      .equals(id)
+      .modify((e, ref) => {
+        if (e.date > today) {
+          delete (ref as { value?: Expense }).value
+        } else {
+          delete e.installmentId
+        }
+      })
+    await database.installments.delete(id)
+  })
+}
 
 // ---------- Metas de ahorro ----------
 

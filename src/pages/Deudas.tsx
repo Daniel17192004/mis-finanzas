@@ -17,6 +17,9 @@ import { addMonths, currentMonthKey, monthLabel, shortDate } from '../lib/months
 import { validateAmount } from '../lib/validation'
 import { Sheet } from '../components/Sheet'
 import { DebtForm, PaymentForm } from '../components/DebtForms'
+import { Installments } from '../components/Installments'
+import { useMonthData } from '../hooks/data'
+import { installmentStatus } from '../lib/installments'
 import { Button, Card, EmptyState, Field, MoneyInput, PageHeader, ProgressBar, SectionTitle, Segmented, Stat } from '../components/ui'
 import { showToast, toastError } from '../components/toast'
 import { AlertOctagon, CheckCircle, FlagIcon, TargetIcon } from '../components/icons'
@@ -260,6 +263,11 @@ function Simulator({ debts, settings }: { debts: Debt[]; settings: Settings }) {
 export function Deudas({ settings }: { settings: Settings }) {
   const debts = useLiveQuery(() => db.debts.toArray(), [])
   const [sheet, setSheet] = useState<{ type: 'new' } | { type: 'edit' | 'pay'; debt: Debt } | null>(null)
+  const monthData = useMonthData(currentMonthKey(), settings)
+  const installmentsPending = useLiveQuery(
+    async () => (await db.installments.toArray()).reduce((a, p) => a + installmentStatus(p, currentMonthKey()).remainingCents, 0),
+    [],
+  )
   if (!debts) return null
   const active = debts.filter((d) => d.balanceCents > 0)
   const total = active.reduce((a, d) => a + d.balanceCents, 0)
@@ -280,7 +288,12 @@ export function Deudas({ settings }: { settings: Settings }) {
         ) : (
           <p className="mt-3 text-sm text-hero-muted">Sin deudas activas.</p>
         )}
+        {(installmentsPending ?? 0) > 0 && (
+          <p className="num mt-1 text-sm text-hero-muted">+ {formatMoney(installmentsPending ?? 0)} en compras diferidas por pagar</p>
+        )}
       </section>
+
+      <Installments netCents={monthData?.summary.netCents ?? 0} />
 
       {debts.length === 0 ? (
         <EmptyState title="Todavía no registras deudas" icon={<FlagIcon width={24} height={24} />}>

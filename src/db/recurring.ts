@@ -1,5 +1,6 @@
 import type { FinanzasDB } from './schema'
 import { addMonths, compareMonths, currentMonthKey, dateInMonth } from '../lib/months'
+import { cuotaForMonth } from '../lib/installments'
 
 /**
  * Prepara un mes: copia el ingreso vigente y genera los gastos fijos activos.
@@ -14,7 +15,7 @@ export async function ensureMonth(database: FinanzasDB, month: string, now: Date
 
   await database.transaction(
     'rw',
-    [database.initializedMonths, database.monthIncomes, database.recurring, database.expenses, database.settings],
+    [database.initializedMonths, database.monthIncomes, database.recurring, database.expenses, database.settings, database.installments],
     async () => {
       if (await database.initializedMonths.get(month)) return
       const s = await database.settings.get('app')
@@ -40,6 +41,22 @@ export async function ensureMonth(database: FinanzasDB, month: string, now: Date
           createdAt,
         })
       }
+      // Cuotas de compras diferidas que tocan este mes.
+      for (const p of await database.installments.toArray()) {
+        if (compareMonths(month, p.trackFrom) < 0) continue
+        const c = cuotaForMonth(p, month)
+        if (!c) continue
+        await database.expenses.add({
+          month,
+          date: dateInMonth(month, p.day),
+          concept: cuotaConcept(p.concept, c.index, p.months),
+          amountCents: c.cents,
+          category: p.category,
+          kind: 'fijo',
+          installmentId: p.id,
+          createdAt,
+        })
+      }
       await database.initializedMonths.put({ month })
     },
   )
@@ -57,4 +74,10 @@ export async function ensureMonthsUpToNow(database: FinanzasDB, now: Date = new 
     m = addMonths(m, 1)
     guard++
   }
+}
+
+/** "Televisor (cuota 3/12)" */
+export function cuotaConcept(concept: string, index: number, months: number): string {
+  const suffix = ` (cuota ${index}/${months})`
+  return concept.slice(0, 60 - suffix.length) + suffix
 }

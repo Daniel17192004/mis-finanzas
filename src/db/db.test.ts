@@ -21,6 +21,8 @@ import {
   updateGoal,
   deleteGoal,
   moveGoalMoney,
+  addInstallment,
+  deleteInstallment,
 } from './actions'
 import { exportBackup, exportExpensesCsv, importBackup, validateBackup } from './backup'
 
@@ -257,6 +259,74 @@ describe('metas de ahorro', () => {
     await seedFixture(other, DEC)
     await importBackup(other, json)
     expect((await other.goals.toArray())[0]).toMatchObject({ name: 'Viaje', savedCents: 2500 })
+    other.close()
+    await other.delete()
+  })
+})
+
+describe('compras diferidas', () => {
+  const tv = { concept: 'Televisor', card: 'Visa', category: 'gusto' as const, totalCents: 60000, months: 6, ratePct: 0, day: 15 }
+
+  it('registra la cuota de este mes y las siguientes se generan solas cada mes', async () => {
+    await ensureMonth(db, '2026-12', DEC)
+    const id = await addInstallment(db, { ...tv, firstMonth: '2026-12' }, '2026-12')
+    let cuotas = await db.expenses.where('installmentId').equals(id).toArray()
+    expect(cuotas).toHaveLength(1)
+    expect(cuotas[0]).toMatchObject({ month: '2026-12', date: '2026-12-15', concept: 'Televisor (cuota 1/6)', amountCents: 10000, kind: 'fijo', category: 'gusto' })
+    await ensureMonthsUpToNow(db, FEB)
+    cuotas = await db.expenses.where('installmentId').equals(id).sortBy('month')
+    expect(cuotas.map((c) => c.concept)).toEqual(['Televisor (cuota 1/6)', 'Televisor (cuota 2/6)', 'Televisor (cuota 3/6)'])
+    expect(cuotas.map((c) => c.month)).toEqual(['2026-12', '2027-01', '2027-02'])
+  })
+  it('un diferido que empezó antes no inventa cuotas de meses pasados', async () => {
+    await ensureMonth(db, '2026-12', DEC)
+    const id = await addInstallment(db, { ...tv, firstMonth: '2026-09' }, '2026-12')
+    expect((await db.installments.get(id))!.trackFrom).toBe('2026-12')
+    const cuotas = await db.expenses.where('installmentId').equals(id).toArray()
+    expect(cuotas.map((c) => c.concept)).toEqual(['Televisor (cuota 4/6)'])
+    // Termina en febrero: marzo ya no tiene cuota.
+    await ensureMonthsUpToNow(db, new Date(2027, 2, 5))
+    expect(await db.expenses.where('installmentId').equals(id).count()).toBe(3)
+  })
+  it('un diferido que empieza el próximo mes no crea cuota este mes', async () => {
+    await ensureMonth(db, '2026-12', DEC)
+    const id = await addInstallment(db, { ...tv, firstMonth: '2027-01' }, '2026-12')
+    expect(await db.expenses.where('installmentId').equals(id).count()).toBe(0)
+    await ensureMonthsUpToNow(db, FEB)
+    expect(await db.expenses.where('installmentId').equals(id).count()).toBe(2)
+  })
+  it('con intereses la cuota sube y no se puede editar desde Gastos', async () => {
+    await ensureMonth(db, '2026-12', DEC)
+    const id = await addInstallment(db, { ...tv, totalCents: 100000, months: 12, ratePct: 16, firstMonth: '2026-12' }, '2026-12')
+    const c = (await db.expenses.where('installmentId').equals(id).toArray())[0]
+    expect(c.amountCents).toBe(9073)
+    await expect(updateExpense(db, c.id!, { concept: 'x', amountCents: 1, category: 'gusto', date: '2026-12-15', kind: 'variable' })).rejects.toThrow(/compra diferida/)
+    // Borrar la cuota de un mes no borra el diferido.
+    await deleteExpense(db, c.id!)
+    expect(await db.installments.count()).toBe(1)
+  })
+  it('borrar el diferido quita las cuotas futuras y deja las ya pasadas', async () => {
+    await ensureMonth(db, '2026-12', DEC)
+    const id = await addInstallment(db, { ...tv, day: 28, firstMonth: '2026-11' }, '2026-12')
+    await ensureMonthsUpToNow(db, FEB)
+    expect(await db.expenses.where('installmentId').equals(id).count()).toBe(3)
+    // Hoy es 2027-01-30: la cuota del 28 de enero ya pasó; la del 28 de febrero no.
+    await deleteInstallment(db, id, '2027-01-30')
+    expect(await db.installments.count()).toBe(0)
+    const left = await db.expenses.filter((e) => e.concept.startsWith('Televisor')).sortBy('date')
+    expect(left.map((e) => e.date)).toEqual(['2026-12-28', '2027-01-28'])
+    expect(left.every((e) => e.installmentId === undefined)).toBe(true)
+  })
+  it('valida los datos y viaja en el respaldo', async () => {
+    await expect(addInstallment(db, { ...tv, totalCents: 0, firstMonth: '2026-12' }, '2026-12')).rejects.toThrow()
+    await expect(addInstallment(db, { ...tv, months: 0, firstMonth: '2026-12' }, '2026-12')).rejects.toThrow()
+    await expect(addInstallment(db, { ...tv, ratePct: -1, firstMonth: '2026-12' }, '2026-12')).rejects.toThrow()
+    await addInstallment(db, { ...tv, firstMonth: '2026-12' }, '2026-12')
+    const json = JSON.parse(JSON.stringify(await exportBackup(db)))
+    const other = new FinanzasDB(`test-inst-${n++}`)
+    await seedFixture(other, DEC)
+    await importBackup(other, json)
+    expect((await other.installments.toArray())[0]).toMatchObject({ concept: 'Televisor', months: 6, trackFrom: '2026-12' })
     other.close()
     await other.delete()
   })

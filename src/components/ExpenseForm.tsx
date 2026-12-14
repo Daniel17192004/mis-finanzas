@@ -16,7 +16,8 @@ type Errors = Partial<Record<'amount' | 'concept' | 'date', string>>
 /** Formulario para agregar o editar un gasto. Pensado para registrar en segundos. */
 export function ExpenseForm({ expense, onDone }: { expense?: Expense; onDone: () => void }) {
   const editing = expense !== undefined
-  const linked = expense?.debtPaymentId !== undefined || expense?.fundMovementId !== undefined || expense?.goalId !== undefined
+  const linked =
+    expense?.debtPaymentId !== undefined || expense?.fundMovementId !== undefined || expense?.goalId !== undefined || expense?.installmentId !== undefined
   const isRecurringInstance = expense?.recurringId !== undefined
   const [amount, setAmount] = useState(expense ? centsToInput(expense.amountCents) : '')
   const [concept, setConcept] = useState(expense?.concept ?? '')
@@ -31,7 +32,7 @@ export function ExpenseForm({ expense, onDone }: { expense?: Expense; onDone: ()
     const recent = await db.expenses.orderBy('date').reverse().limit(80).toArray()
     const seen = new Map<string, Category>()
     for (const e of recent) {
-      if (e.kind === 'fijo' || e.debtPaymentId !== undefined || e.fundMovementId !== undefined || e.goalId !== undefined) continue
+      if (e.kind === 'fijo' || e.debtPaymentId !== undefined || e.fundMovementId !== undefined || e.goalId !== undefined || e.installmentId !== undefined) continue
       if (!seen.has(e.concept)) seen.set(e.concept, e.category)
       if (seen.size >= 6) break
     }
@@ -87,7 +88,9 @@ export function ExpenseForm({ expense, onDone }: { expense?: Expense; onDone: ()
         ? '¿Borrar este aporte? Se descontará de tu fondo de emergencia.'
         : expense.goalId !== undefined
           ? '¿Borrar este aporte? Se descontará de tu meta de ahorro.'
-          : '¿Borrar este gasto?'
+          : expense.installmentId !== undefined
+            ? '¿Borrar la cuota de este mes? Las demás cuotas siguen igual.'
+            : '¿Borrar este gasto?'
     if (!window.confirm(msg)) return
     try {
       await deleteExpense(db, expense.id)
@@ -103,8 +106,17 @@ export function ExpenseForm({ expense, onDone }: { expense?: Expense; onDone: ()
       <div className="space-y-4">
         <p className="text-sm text-ink-2">
           <strong>{expense.concept}</strong> se creó automáticamente desde{' '}
-          {expense.debtPaymentId !== undefined ? 'la sección Deudas' : expense.goalId !== undefined ? 'tus metas de ahorro' : 'tu fondo de emergencia'}. Para cambiar el monto, bórralo y
-          regístralo de nuevo.
+          {expense.debtPaymentId !== undefined
+            ? 'la sección Deudas'
+            : expense.goalId !== undefined
+              ? 'tus metas de ahorro'
+              : expense.installmentId !== undefined
+                ? 'tus compras diferidas (Deudas → Diferidos)'
+                : 'tu fondo de emergencia'}
+          .{' '}
+          {expense.installmentId !== undefined
+            ? 'Si tu banco te cobró otro valor este mes, borra esta cuota y registra el valor real como gasto.'
+            : 'Para cambiar el monto, bórralo y regístralo de nuevo.'}
         </p>
         <Button variant="danger" className="w-full" onClick={remove}>
           Borrar

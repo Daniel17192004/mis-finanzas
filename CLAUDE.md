@@ -55,6 +55,8 @@ Lee este archivo antes de tocar el código. Resume todo lo que se construyó y s
 - **Buscador** en Gastos (sin tildes ni mayúsculas): concepto, comercio, lugar, banco.
 - **Privacidad y términos**: `public/privacidad.html` (enlazada en Login y Ajustes). Sirve para la verificación de Google y para el App Store.
 - **Borrar mi cuenta** (Ajustes → Tu cuenta): pide contraseña y escribir BORRAR. Usa la función `delete_my_account` de `supabase/delete_account.sql`, **que hay que ejecutar una vez en Supabase** (SQL Editor). Sin ella, la app avisa y no borra nada.
+- **Compras diferidas** (Deudas → Compras diferidas, `src/components/Installments.tsx`, `src/lib/installments.ts`): la función diferencial, pensada para Ecuador (91,6 % de pagos con tarjeta son a crédito, mucha gente difiere hasta la comida). Registras la compra (valor, cuotas, con o sin intereses con método francés, primera cuota, día, tarjeta) y cada mes se crea sola la cuota como gasto fijo "X (cuota k/n)" con `installmentId` (tabla `installments`, Dexie versión 4; en `ensureMonth`). No inventa cuotas de meses anteriores a cuando se registró (`trackFrom`). Muestra los 12 meses comprometidos, % del sueldo en cuotas (hasta 10 % bien, 20 % cuidado, más peligro), libre de cuotas en, y el simulador "¿Me conviene diferir?". Borrar el diferido quita solo las cuotas con fecha después de hoy.
+- **Reglas de tarjetas en Ecuador** (`src/lib/bankRules.ts`): tope de consumo del BCE (16,77 % en 2026), plazos usuales, norma de tarjetas JPRFM-2026-048-T. **Revisar y actualizar** cada cierto tiempo.
 - **Ajustes:**
   - Cuenta (cambiar contraseña, pide la actual; cerrar sesión), seguridad, apariencia y volver a hacer el cuestionario.
   - Respaldo JSON y CSV.
@@ -116,4 +118,5 @@ npm run check    # tipos + lint + pruebas + build (debe pasar antes de cada push
 2. Ejecutar `supabase/delete_account.sql` en Supabase (SQL Editor) para que funcione "Borrar mi cuenta".
 3. Poner un correo de contacto/soporte en `public/privacidad.html` (Google y Apple lo piden).
 4. Borrar en Supabase los usuarios de prueba `prueba-lock-*` si aún existen.
-5. El README todavía describe la versión vieja ("Mis Finanzas", sin cuentas). Conviene actualizarlo.
+5. Si una compra con tarjeta se importa de Gmail y además se registra como diferido, se contaría dos veces: falta avisarlo o enlazarlo.
+6. El README todavía describe la versión vieja ("Mis Finanzas", sin cuentas). Conviene actualizarlo.

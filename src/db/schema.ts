@@ -85,6 +85,8 @@ export interface Expense {
   fundMovementId?: number
   /** Aporte a una meta de ahorro. */
   goalId?: number
+  /** Cuota de una compra diferida. */
+  installmentId?: number
   createdAt: number
   /** Detalle del banco (tipo, a quién, dónde, hora…) si vino de un correo. */
   detail?: MovementDetail
@@ -136,6 +138,28 @@ export interface Goal {
   createdAt: number
 }
 
+/** Compra diferida en cuotas (tarjeta de crédito o crédito directo). */
+export interface Installment {
+  id?: number
+  concept: string
+  /** Tarjeta o casa comercial (opcional): "Visa Bolivariano". */
+  card?: string
+  category: Category
+  /** Valor de la compra (sin intereses). */
+  totalCents: number
+  /** Número de cuotas. */
+  months: number
+  /** Interés anual (0 = sin intereses). */
+  ratePct: number
+  /** Mes de la primera cuota, "AAAA-MM". */
+  firstMonth: string
+  /** Día del mes en que se debita la cuota. */
+  day: number
+  /** Desde este mes la app registra las cuotas como gasto (no se inventan cuotas de meses anteriores). */
+  trackFrom: string
+  createdAt: number
+}
+
 /** Correos de Gmail ya revisados (importados u omitidos), para no proponerlos de nuevo. */
 export interface ImportedEmail {
   id: string
@@ -154,6 +178,7 @@ export class FinanzasDB extends Dexie {
   initializedMonths!: EntityTable<InitializedMonth, 'month'>
   importedEmails!: EntityTable<ImportedEmail, 'id'>
   goals!: EntityTable<Goal, 'id'>
+  installments!: EntityTable<Installment, 'id'>
 
   constructor(name = 'mis-finanzas') {
     super(name)
@@ -170,6 +195,10 @@ export class FinanzasDB extends Dexie {
     })
     this.version(2).stores({ importedEmails: 'id' })
     this.version(3).stores({ goals: '++id', expenses: '++id, month, date, recurringId, debtPaymentId, fundMovementId, goalId' })
+    this.version(4).stores({
+      installments: '++id',
+      expenses: '++id, month, date, recurringId, debtPaymentId, fundMovementId, goalId, installmentId',
+    })
   }
 }
 
@@ -185,6 +214,7 @@ export const TABLE_NAMES = [
   'initializedMonths',
   'importedEmails',
   'goals',
+  'installments',
 ] as const
 
 export type TableName = (typeof TABLE_NAMES)[number]
