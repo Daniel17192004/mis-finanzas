@@ -5,6 +5,10 @@ import '@fontsource-variable/manrope'
 import './index.css'
 import App from './App'
 import { PrivacyCover } from './components/PrivacyCover'
+import { captureGmailRedirect } from './cloud/gmail'
+
+// Si volvemos de dar permiso en Google, guarda el permiso antes de que la app lea la dirección.
+captureGmailRedirect()
 
 /**
  * Actualización automática: la app busca una versión nueva al abrirse,

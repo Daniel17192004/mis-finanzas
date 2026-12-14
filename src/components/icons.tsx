@@ -137,3 +137,10 @@ export const LogoMark = (p: P) => (
       </g>
   </svg>
 )
+
+export const MailIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="3" />
+    <path d="m4 7.5 8 5.5 8-5.5" />
+  </svg>
+)

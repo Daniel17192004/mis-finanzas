@@ -5,6 +5,7 @@ import { seedIfEmpty } from '../db/seed'
 import { decideSync, hashText, parseSyncState, EMPTY_SYNC_STATE, type SyncState } from '../lib/sync'
 import { supabase } from './client'
 import { clearLockData } from '../security/lock'
+import { forgetGmailToken } from './gmail'
 
 const STATE_KEY = 'mf-sync'
 const TABLE = 'user_data'
@@ -205,6 +206,7 @@ export async function signOutAndClear(): Promise<void> {
   stopAutoSync()
   await supabase().auth.signOut()
   clearLockData()
+  forgetGmailToken()
   await clearLocal()
   saveState({ ...EMPTY_SYNC_STATE })
   setStatus('idle')

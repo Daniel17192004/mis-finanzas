@@ -1,5 +1,8 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { BudgetRule, Category } from '../lib/types'
+import type { MovementDetail } from '../lib/bankEmails'
+
+export type { MovementDetail }
 
 export type Theme = 'system' | 'light' | 'dark'
 export type ExpenseKind = 'fijo' | 'variable'
@@ -53,6 +56,10 @@ export interface ExtraIncome {
   date: string
   concept: string
   amountCents: number
+  /** Detalle del banco si vino de un correo. */
+  detail?: MovementDetail
+  /** Id del correo de Gmail del que se importó. */
+  sourceId?: string
 }
 
 export interface RecurringExpense {
@@ -77,6 +84,10 @@ export interface Expense {
   debtPaymentId?: number
   fundMovementId?: number
   createdAt: number
+  /** Detalle del banco (tipo, a quién, dónde, hora…) si vino de un correo. */
+  detail?: MovementDetail
+  /** Id del correo de Gmail del que se importó. */
+  sourceId?: string
 }
 
 export interface Debt {
@@ -112,6 +123,12 @@ export interface InitializedMonth {
   month: string
 }
 
+/** Correos de Gmail ya revisados (importados u omitidos), para no proponerlos de nuevo. */
+export interface ImportedEmail {
+  id: string
+  at: number
+}
+
 export class FinanzasDB extends Dexie {
   settings!: EntityTable<Settings, 'id'>
   monthIncomes!: EntityTable<MonthIncome, 'month'>
@@ -122,6 +139,7 @@ export class FinanzasDB extends Dexie {
   debtPayments!: EntityTable<DebtPayment, 'id'>
   fundMovements!: EntityTable<FundMovement, 'id'>
   initializedMonths!: EntityTable<InitializedMonth, 'month'>
+  importedEmails!: EntityTable<ImportedEmail, 'id'>
 
   constructor(name = 'mis-finanzas') {
     super(name)
@@ -136,6 +154,7 @@ export class FinanzasDB extends Dexie {
       fundMovements: '++id, date',
       initializedMonths: 'month',
     })
+    this.version(2).stores({ importedEmails: 'id' })
   }
 }
 
@@ -149,6 +168,7 @@ export const TABLE_NAMES = [
   'debtPayments',
   'fundMovements',
   'initializedMonths',
+  'importedEmails',
 ] as const
 
 export type TableName = (typeof TABLE_NAMES)[number]

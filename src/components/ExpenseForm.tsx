@@ -9,6 +9,7 @@ import { validateAmount, validateDate, validateText } from '../lib/validation'
 import { Button, Field, MoneyInput, Segmented, TextInput } from './ui'
 import { CAT_STYLE, categoryOptions } from './catStyle'
 import { showToast, toastError } from './toast'
+import { MovementDetailView } from './MovementDetailView'
 
 type Errors = Partial<Record<'amount' | 'concept' | 'date', string>>
 
@@ -112,6 +113,12 @@ export function ExpenseForm({ expense, onDone }: { expense?: Expense; onDone: ()
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
+      {expense?.detail && (
+        <div>
+          <p className="mb-1.5 text-[13px] font-semibold text-ink-2">Detalle del banco</p>
+          <MovementDetailView detail={expense.detail} date={expense.date} />
+        </div>
+      )}
       <Field label="Monto" error={errors.amount}>
         <MoneyInput
           autoFocus={!editing}

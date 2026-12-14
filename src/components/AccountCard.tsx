@@ -5,6 +5,8 @@ import { useSession } from '../cloud/useAuth'
 import { useSyncStatus } from '../cloud/useSyncStatus'
 import { emailToUsername } from '../lib/account'
 import { Button, Card, SectionTitle } from './ui'
+import { Sheet } from './Sheet'
+import { ChangePasswordForm } from './ChangePasswordForm'
 import { toastError } from './toast'
 
 const STATUS: Record<string, { text: string; dot: string }> = {
@@ -19,6 +21,7 @@ export function AccountCard() {
   const session = useSession()
   const status = useSyncStatus()
   const [busy, setBusy] = useState(false)
+  const [changingPw, setChangingPw] = useState(false)
   if (!cloudEnabled || !session) return null
   const st = STATUS[status]
 
@@ -48,9 +51,19 @@ export function AccountCard() {
           </p>
         </div>
       </div>
-      <Button variant="secondary" className="mt-4 w-full" onClick={logout} disabled={busy}>
-        {busy ? 'Cerrando…' : 'Cerrar sesión'}
-      </Button>
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <Button variant="secondary" onClick={() => setChangingPw(true)}>
+          Cambiar contraseña
+        </Button>
+        <Button variant="secondary" onClick={logout} disabled={busy}>
+          {busy ? 'Cerrando…' : 'Cerrar sesión'}
+        </Button>
+      </div>
+      {changingPw && session.user.email && (
+        <Sheet title="Cambiar contraseña" onClose={() => setChangingPw(false)}>
+          <ChangePasswordForm email={session.user.email} onDone={() => setChangingPw(false)} />
+        </Sheet>
+      )}
     </Card>
   )
 }

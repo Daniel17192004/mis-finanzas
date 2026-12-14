@@ -36,8 +36,19 @@ Lee este archivo antes de tocar el código. Resume todo lo que se construyó y s
   - Face ID mediante WebAuthn (passkey de plataforma). Solo se pide al tocar el botón.
   - Pide Face ID o contraseña al reabrir la app, después de 1 minuto en segundo plano y después de 5 minutos sin uso.
   - Pantalla de privacidad en el selector de apps.
+- **Importar de Gmail** (botón "Gmail" en la pestaña Gastos):
+  - `src/lib/bankEmails.ts` (con pruebas): lee los correos y los convierte en movimientos. Entiende:
+    - Banco Bolivariano (Avisos24): compras con tarjeta (comercio, lugar, fecha y hora, tarjeta) y transferencias recibidas (ingreso).
+    - Banco Bolivariano "Cuenta Más" (ahorro programado): se propone como gasto fijo en Deudas y ahorro (monto y día de débito).
+    - Banco Guayaquil: comprobantes de transferencia interna y a otros bancos (beneficiario, banco destino, comisión, comprobante, concepto).
+    - Rol de pagos de RRHH: se propone como sueldo del período; el neto lo confirma el usuario (el monto viene en un PDF que no se lee).
+  - `src/cloud/gmail.ts`: OAuth de Google por redirección (`response_type=token`, permiso `gmail.readonly`, dura 1 hora, guardado solo en el teléfono). `captureGmailRedirect()` en `main.tsx` guarda el permiso al volver y abre Gastos. Lee la API de Gmail directo desde el navegador; no hay servidor.
+  - `src/components/GmailImport.tsx`: lista para revisar (marcar, cambiar concepto y categoría) y agregar. La categoría se aprende de gastos anteriores con el mismo concepto.
+  - Los gastos importados guardan `detail` (tipo, a quién, dónde, hora, banco y cuenta, comisión, comprobante) y `sourceId`. La tabla `importedEmails` (Dexie versión 2) recuerda los correos ya revisados para no repetirlos.
+  - El id de cliente OAuth va en `CLIENT_ID` de `src/cloud/gmail.ts` (o la variable `VITE_GOOGLE_CLIENT_ID`). Es público. Mientras esté vacío, la app dice que falta configurarlo.
+  - Para agregar otro banco: pedir capturas de sus correos, escribir el lector en `bankEmails.ts` con pruebas (datos inventados, nunca los reales) y agregar el remitente en `gmailQuery()`.
 - **Ajustes:**
-  - Cuenta, seguridad, apariencia y volver a hacer el cuestionario.
+  - Cuenta (cambiar contraseña, pide la actual; cerrar sesión), seguridad, apariencia y volver a hacer el cuestionario.
   - Respaldo JSON y CSV.
   - **Excel profesional** (`src/export/excel.ts`, exceljs cargado solo al exportar): 9 hojas con fórmulas.
 - **Guía de instalación** (`src/components/InstallGuide.tsx`): pasos para Safari de iPhone, otros navegadores de iPhone, Android, Chrome/Edge en computadora (con botón "Instalar ahora"), Safari en Mac (Añadir al Dock) y Firefox.
@@ -85,9 +96,10 @@ npm run check    # tipos + lint + pruebas + build (debe pasar antes de cada push
 
 ## Pendiente
 
-1. **Leer gastos desde Gmail** (las notificaciones de consumo del banco):
-   - Hacen falta 2 o 3 capturas de esos correos y los nombres de los bancos, para escribir los lectores.
-   - Requiere un proyecto en Google Cloud con OAuth y el permiso `gmail.readonly`. Es un permiso restringido: sin verificar la app en Google, solo funciona para hasta 100 usuarios de prueba agregados a mano.
-   - La idea: un mensaje en la app que pida conectar el Gmail donde llegan las notificaciones, leer los correos de consumo y proponer los gastos.
+1. **Gmail: falta el id de cliente de Google Cloud.** El código ya está hecho.
+   - Daniel debe crear el proyecto en Google Cloud: activar Gmail API, pantalla de consentimiento en modo "Prueba" con su Gmail como usuario de prueba, y un cliente OAuth "Aplicación web" con origen `https://olivoapp.github.io` y URI de redirección `https://olivoapp.github.io/` (para probar en local: `http://localhost:5173` y `http://localhost:5173/`).
+   - `gmail.readonly` es un permiso restringido: sin verificar la app en Google, solo funciona para hasta 100 usuarios de prueba agregados a mano, y Google muestra un aviso de "app no verificada".
+   - Probar con correos reales: los lectores se hicieron con capturas. Si algo sale mal leído, pedir captura y ajustar `bankEmails.ts`.
+   - Ver si el débito mensual de la Cuenta Más manda su propio aviso; si es así, no debe duplicar el gasto fijo del ahorro.
 2. Borrar en Supabase los usuarios de prueba `prueba-lock-*` si aún existen.
 3. El README todavía describe la versión vieja ("Mis Finanzas", sin cuentas). Conviene actualizarlo.

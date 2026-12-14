@@ -1,6 +1,7 @@
 import { TABLE_NAMES, type FinanzasDB, type TableName } from './schema'
 import { centsForCsv, toCsv } from '../lib/csv'
 import { CATEGORY_SINGULAR, type Category } from '../lib/types'
+import { MOVEMENT_LABEL } from '../lib/bankEmails'
 
 export const BACKUP_APP = 'mis-finanzas'
 export const BACKUP_VERSION = 1
@@ -63,7 +64,7 @@ export async function importBackup(database: FinanzasDB, raw: unknown): Promise<
 export async function exportExpensesCsv(database: FinanzasDB): Promise<string> {
   const expenses = await database.expenses.orderBy('date').toArray()
   return toCsv(
-    ['Fecha', 'Mes', 'Concepto', 'Categoría', 'Tipo', 'Monto (USD)'],
+    ['Fecha', 'Mes', 'Concepto', 'Categoría', 'Tipo', 'Monto (USD)', 'Movimiento', 'Comercio o persona', 'Lugar', 'Hora', 'Banco y cuenta'],
     expenses.map((e) => [
       e.date,
       e.month,
@@ -71,6 +72,11 @@ export async function exportExpensesCsv(database: FinanzasDB): Promise<string> {
       CATEGORY_SINGULAR[e.category as Category],
       e.kind === 'fijo' ? 'Fijo' : 'Variable',
       centsForCsv(e.amountCents),
+      e.detail ? MOVEMENT_LABEL[e.detail.type] : '',
+      e.detail?.counterparty ?? '',
+      e.detail?.place ?? '',
+      e.detail?.time ?? '',
+      [e.detail?.bank, e.detail?.account].filter(Boolean).join(' '),
     ]),
   )
 }

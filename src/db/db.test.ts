@@ -16,6 +16,7 @@ import {
   updateExpense,
   updateIncome,
   updateRecurring,
+  saveGmailImport,
 } from './actions'
 import { exportBackup, exportExpensesCsv, importBackup, validateBackup } from './backup'
 
@@ -240,8 +241,36 @@ describe('respaldo', () => {
     const csv = await exportExpensesCsv(db)
     expect(csv.startsWith('\uFEFF')).toBe(true)
     const lines = csv.slice(1).trimEnd().split('\r\n')
-    expect(lines[0]).toBe('Fecha;Mes;Concepto;Categoría;Tipo;Monto (USD)')
+    expect(lines[0]).toBe('Fecha;Mes;Concepto;Categoría;Tipo;Monto (USD);Movimiento;Comercio o persona;Lugar;Hora;Banco y cuenta')
     expect(lines).toHaveLength(8)
-    expect(lines).toContain('2026-12-01;2026-12;Plan celular;Necesidad;Fijo;28,00')
+    expect(lines).toContain('2026-12-01;2026-12;Plan celular;Necesidad;Fijo;28,00;;;;;')
+  })
+})
+
+describe('importar desde Gmail', () => {
+  it('guarda gastos, ingresos y sueldo, y no repite correos', async () => {
+    const detail = { type: 'compra' as const, counterparty: 'AIRBNB * X', bank: 'Banco Bolivariano', account: '*061', time: '22:23' }
+    const items = [
+      { sourceId: 'a', action: 'expense' as const, expense: { concept: 'Airbnb', amountCents: 100, category: 'gusto' as const, date: '2026-11-11', detail } },
+      { sourceId: 'b', action: 'income' as const, income: { concept: 'Transferencia de Ana', amountCents: 2550, date: '2026-12-01' } },
+      { sourceId: 'c', action: 'salary' as const, month: '2026-11', netCents: 80000 },
+      { sourceId: 'd', action: 'skip' as const },
+      { sourceId: 'e', action: 'savings' as const, concept: 'Ahorro Cuenta Más', amountCents: 17200, day: 1 },
+    ]
+    expect(await saveGmailImport(db, items)).toBe(4)
+    const plan = (await db.recurring.toArray()).find((r) => r.concept === 'Ahorro Cuenta Más')
+    expect(plan).toMatchObject({ amountCents: 17200, day: 1, category: 'deuda_ahorro', active: true })
+    // Un cambio posterior del ahorro actualiza el mismo gasto fijo.
+    await saveGmailImport(db, [{ sourceId: 'f', action: 'savings', concept: 'Ahorro Cuenta Más', amountCents: 20000, day: 5 }])
+    expect((await db.recurring.toArray()).filter((r) => r.concept === 'Ahorro Cuenta Más')).toMatchObject([{ amountCents: 20000, day: 5 }])
+    const exp = await db.expenses.where('month').equals('2026-11').filter((e) => e.sourceId === 'a').first()
+    expect(exp).toMatchObject({ concept: 'Airbnb', amountCents: 100, kind: 'variable', detail })
+    expect(await db.extraIncomes.where('month').equals('2026-12').count()).toBe(1)
+    const nov = await db.monthIncomes.get('2026-11')
+    expect(nov!.grossCents - nov!.deductions.reduce((a, d) => a + d.amountCents, 0)).toBe(80000)
+    expect(await db.importedEmails.count()).toBe(6)
+    // Volver a guardar los mismos correos no duplica nada.
+    expect(await saveGmailImport(db, items)).toBe(0)
+    expect(await db.expenses.filter((e) => e.sourceId === 'a').count()).toBe(1)
   })
 })

@@ -1,0 +1,188 @@
+/**
+ * Conexión con Gmail solo de lectura, directo desde el teléfono (sin servidor).
+ * Google da un permiso temporal (1 hora) que se guarda solo en este teléfono.
+ * Los correos se leen aquí y no se mandan a ningún lado.
+ */
+import { gmailQuery, parseBankEmail, type ParsedEmail } from '../lib/bankEmails'
+
+/**
+ * Id del cliente OAuth de Google Cloud (es público, está hecho para ir en la app).
+ * Mientras esté vacío, la app explica que falta configurar la conexión.
+ */
+const CLIENT_ID = ((import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? '').trim()
+
+const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly'
+const TOKEN_KEY = 'olivo-gmail-token'
+const STATE_KEY = 'olivo-gmail-state'
+const API = 'https://gmail.googleapis.com/gmail/v1/users/me'
+
+export const gmailConfigured = CLIENT_ID !== ''
+
+interface StoredToken {
+  token: string
+  exp: number
+}
+
+function redirectUri(): string {
+  return `${window.location.origin}${window.location.pathname}`
+}
+
+/** Lleva a la pantalla de Google para dar permiso. Al volver, la app abre Gastos. */
+export function startGmailAuth(): void {
+  const state = crypto.randomUUID()
+  localStorage.setItem(STATE_KEY, state)
+  const params = new URLSearchParams({
+    client_id: CLIENT_ID,
+    redirect_uri: redirectUri(),
+    response_type: 'token',
+    scope: SCOPE,
+    include_granted_scopes: 'true',
+    state,
+  })
+  window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params}`)
+}
+
+/**
+ * Se llama al arrancar la app: si venimos de Google, guarda el permiso,
+ * limpia la dirección y deja la app en la pestaña Gastos.
+ */
+export function captureGmailRedirect(): void {
+  const hash = window.location.hash.slice(1)
+  if (!/(^|&)(access_token|error)=/.test(hash)) return
+  const p = new URLSearchParams(hash)
+  const expected = localStorage.getItem(STATE_KEY)
+  localStorage.removeItem(STATE_KEY)
+  const token = p.get('access_token')
+  if (token && expected && p.get('state') === expected) {
+    const exp = Date.now() + (Number(p.get('expires_in')) || 3600) * 1000 - 60_000
+    localStorage.setItem(TOKEN_KEY, JSON.stringify({ token, exp } satisfies StoredToken))
+    sessionStorage.setItem('olivo-gmail-open', '1')
+  }
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#gastos`)
+}
+
+/** ¿Hay que abrir la importación al llegar a Gastos? (solo una vez, al volver de Google). */
+export function consumeGmailOpenFlag(): boolean {
+  const v = sessionStorage.getItem('olivo-gmail-open') === '1'
+  sessionStorage.removeItem('olivo-gmail-open')
+  return v
+}
+
+function getToken(): string | null {
+  try {
+    const t = JSON.parse(localStorage.getItem(TOKEN_KEY) ?? 'null') as StoredToken | null
+    if (t && t.exp > Date.now()) return t.token
+  } catch {
+    /* permiso dañado: se pide de nuevo */
+  }
+  localStorage.removeItem(TOKEN_KEY)
+  return null
+}
+
+export function hasGmailToken(): boolean {
+  return getToken() !== null
+}
+
+export function forgetGmailToken(): void {
+  localStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem(STATE_KEY)
+}
+
+export class GmailAuthError extends Error {}
+
+async function api<T>(path: string): Promise<T> {
+  const token = getToken()
+  if (!token) throw new GmailAuthError('El permiso de Gmail venció. Conéctalo de nuevo.')
+  let res: Response
+  try {
+    res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` } })
+  } catch (e) {
+    throw new Error('No hay conexión a internet.', { cause: e })
+  }
+  if (res.status === 401 || res.status === 403) {
+    forgetGmailToken()
+    throw new GmailAuthError('El permiso de Gmail venció. Conéctalo de nuevo.')
+  }
+  if (!res.ok) throw new Error('Gmail no respondió. Inténtalo en un rato.')
+  return res.json() as Promise<T>
+}
+
+interface Part {
+  mimeType?: string
+  headers?: { name: string; value: string }[]
+  body?: { data?: string }
+  parts?: Part[]
+}
+interface Message {
+  id: string
+  internalDate: string
+  payload: Part
+}
+
+function decodeBase64Url(data: string, charset = 'utf-8'): string {
+  const bin = atob(data.replace(/-/g, '+').replace(/_/g, '/'))
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0))
+  try {
+    return new TextDecoder(charset).decode(bytes)
+  } catch {
+    return new TextDecoder('utf-8').decode(bytes)
+  }
+}
+
+const header = (p: Part, name: string) => p.headers?.find((h) => h.name.toLowerCase() === name)?.value ?? ''
+
+/** Busca el cuerpo HTML (o texto, si no hay HTML) dentro de las partes del correo. */
+function findBody(p: Part, mime: string): string | null {
+  if (p.mimeType === mime && p.body?.data) {
+    const charset = /charset="?([\w-]+)/i.exec(header(p, 'content-type'))?.[1]
+    return decodeBase64Url(p.body.data, charset)
+  }
+  for (const child of p.parts ?? []) {
+    const found = findBody(child, mime)
+    if (found !== null) return found
+  }
+  return null
+}
+
+export interface FoundEmail {
+  id: string
+  receivedAt: Date
+  parsed: ParsedEmail
+}
+
+/**
+ * Trae los correos de los bancos y del rol de pagos desde `since`,
+ * sin los que ya se revisaron, ya leídos y listos para proponer.
+ */
+export async function fetchBankEmails(
+  since: Date,
+  skipIds: Set<string>,
+  onProgress?: (done: number, total: number) => void,
+): Promise<FoundEmail[]> {
+  const ids: string[] = []
+  let pageToken: string | undefined
+  do {
+    const q = new URLSearchParams({ q: gmailQuery(since), maxResults: '100' })
+    if (pageToken) q.set('pageToken', pageToken)
+    const page = await api<{ messages?: { id: string }[]; nextPageToken?: string }>(`/messages?${q}`)
+    for (const m of page.messages ?? []) if (!skipIds.has(m.id)) ids.push(m.id)
+    pageToken = page.nextPageToken
+  } while (pageToken && ids.length < 300)
+
+  const out: FoundEmail[] = []
+  let done = 0
+  onProgress?.(0, ids.length)
+  // De 5 en 5 para no saturar la conexión del teléfono.
+  for (let i = 0; i < ids.length; i += 5) {
+    const batch = await Promise.all(ids.slice(i, i + 5).map((id) => api<Message>(`/messages/${id}?format=full`)))
+    for (const m of batch) {
+      const body = findBody(m.payload, 'text/html') ?? findBody(m.payload, 'text/plain') ?? ''
+      const receivedAt = new Date(Number(m.internalDate))
+      const parsed = parseBankEmail({ from: header(m.payload, 'from'), subject: header(m.payload, 'subject'), body, receivedAt })
+      if (parsed) out.push({ id: m.id, receivedAt, parsed })
+    }
+    done += batch.length
+    onProgress?.(done, ids.length)
+  }
+  return out.sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime())
+}

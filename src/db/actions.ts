@@ -1,7 +1,7 @@
 import type { BudgetRule, Category } from '../lib/types'
 import { applyPayment } from '../lib/debts'
 import { dateInMonth, monthOfISO } from '../lib/months'
-import type { Debt, Expense, ExpenseKind, FinanzasDB, IncomeTemplate, Profile, RecurringExpense, Settings } from './schema'
+import type { Debt, Expense, ExpenseKind, FinanzasDB, IncomeTemplate, MovementDetail, Profile, RecurringExpense, Settings } from './schema'
 
 export class UserError extends Error {}
 
@@ -33,6 +33,8 @@ export interface ExpenseInput {
   category: Category
   date: string
   kind: ExpenseKind
+  detail?: MovementDetail
+  sourceId?: string
 }
 
 /**
@@ -337,6 +339,65 @@ export async function completeOnboarding(database: FinanzasDB, input: Onboarding
       for (const d of input.debts) {
         await database.debts.add({ ...d, originalBalanceCents: d.balanceCents, createdAt: now.toISOString() })
       }
+    },
+  )
+}
+
+// ---------- Importar desde Gmail ----------
+
+export type GmailImportItem =
+  | { sourceId: string; action: 'skip' }
+  | { sourceId: string; action: 'expense'; expense: Omit<ExpenseInput, 'kind' | 'sourceId'> }
+  | { sourceId: string; action: 'income'; income: { concept: string; amountCents: number; date: string; detail?: MovementDetail } }
+  | { sourceId: string; action: 'salary'; month: string; netCents: number }
+  | { sourceId: string; action: 'savings'; concept: string; amountCents: number; day: number }
+
+/**
+ * Guarda lo elegido al revisar los correos. Cada correo queda marcado como
+ * revisado (aunque se omita) para no proponerlo otra vez.
+ * Sueldo: deja el neto del mes igual a lo que llegó, sin tocar los descuentos.
+ */
+export async function saveGmailImport(database: FinanzasDB, items: GmailImportItem[]): Promise<number> {
+  return database.transaction(
+    'rw',
+    [database.importedEmails, database.expenses, database.extraIncomes, database.monthIncomes, database.settings, database.recurring],
+    async () => {
+      let saved = 0
+      for (const it of items) {
+        if (await database.importedEmails.get(it.sourceId)) continue
+        if (it.action === 'expense') {
+          await database.expenses.add({
+            ...it.expense,
+            kind: 'variable',
+            month: monthOfISO(it.expense.date),
+            sourceId: it.sourceId,
+            createdAt: Date.now(),
+          })
+          saved++
+        } else if (it.action === 'income') {
+          await database.extraIncomes.add({ ...it.income, month: monthOfISO(it.income.date), sourceId: it.sourceId })
+          saved++
+        } else if (it.action === 'salary') {
+          const current = await database.monthIncomes.get(it.month)
+          const deductions = current?.deductions ?? (await getSettings(database)).income.deductions
+          const deductionsCents = deductions.reduce((a, d) => a + d.amountCents, 0)
+          await database.monthIncomes.put({
+            month: it.month,
+            grossCents: it.netCents + deductionsCents,
+            deductions: deductions.map((d) => ({ ...d })),
+          })
+          saved++
+        } else if (it.action === 'savings') {
+          // Ahorro programado: un gasto fijo en "Deudas y ahorro". Si ya existe, se actualiza (rige desde el próximo mes).
+          const existing = (await database.recurring.toArray()).find((r) => r.concept.toLowerCase() === it.concept.toLowerCase())
+          const data = { concept: it.concept, amountCents: it.amountCents, day: it.day, category: 'deuda_ahorro' as const, active: true }
+          if (existing) await database.recurring.update(existing.id!, data)
+          else await database.recurring.add(data)
+          saved++
+        }
+        await database.importedEmails.put({ id: it.sourceId, at: Date.now() })
+      }
+      return saved
     },
   )
 }

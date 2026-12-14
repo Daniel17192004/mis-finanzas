@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { consumeGmailOpenFlag } from '../cloud/gmail'
+import { GmailImport } from '../components/GmailImport'
+import { detailSummary } from '../lib/bankEmails'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Expense, type RecurringExpense, type Settings } from '../db/schema'
 import { useMonthData } from '../hooks/data'
@@ -13,7 +16,7 @@ import { CAT_STYLE } from '../components/catStyle'
 import { Button, Card, EmptyState, ListRow, PageHeader, SectionTitle } from '../components/ui'
 import { resumeRecurring } from '../db/actions'
 import { showToast, toastError } from '../components/toast'
-import { WalletIcon } from '../components/icons'
+import { MailIcon, WalletIcon } from '../components/icons'
 
 type Filter = 'todas' | Category
 
@@ -23,6 +26,8 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
   const [filter, setFilter] = useState<Filter>('todas')
   const [editing, setEditing] = useState<Expense | null>(null)
   const [recEditing, setRecEditing] = useState<RecurringExpense | 'new' | null>(null)
+  // Al volver de dar permiso en Google, la importación se abre sola.
+  const [importing, setImporting] = useState(consumeGmailOpenFlag)
 
   if (!data) return null
   const list = filter === 'todas' ? data.expenses : data.expenses.filter((e) => e.category === filter)
@@ -35,7 +40,21 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
 
   return (
     <div className="page page-single">
-      <PageHeader title="Gastos" subtitle="Todo lo que sale de tu bolsillo" />
+      <PageHeader
+        title="Gastos"
+        subtitle="Todo lo que sale de tu bolsillo"
+        action={
+          <Button
+            variant="secondary"
+            className="min-h-10 shrink-0 rounded-full px-3.5 py-2 text-sm whitespace-nowrap"
+            onClick={() => setImporting(true)}
+            aria-label="Importar de Gmail"
+          >
+            <MailIcon width={18} height={18} />
+            Gmail
+          </Button>
+        }
+      />
       <MonthSwitcher month={month} onChange={onMonthChange} />
 
       <Card className="flex items-end justify-between">
@@ -82,7 +101,11 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
                     <ListRow
                       barClass={CAT_STYLE[e.category].bar}
                       title={e.concept}
-                      subtitle={`${CATEGORY_SINGULAR[e.category]} · ${e.kind === 'fijo' ? 'Fijo' : 'Variable'}`}
+                      subtitle={
+                        e.detail
+                          ? detailSummary(e.detail)
+                          : `${CATEGORY_SINGULAR[e.category]} · ${e.kind === 'fijo' ? 'Fijo' : 'Variable'}`
+                      }
                       amount={formatMoney(e.amountCents)}
                       onClick={() => setEditing(e)}
                     />
@@ -157,6 +180,11 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
       {editing && (
         <Sheet title="Editar gasto" onClose={() => setEditing(null)}>
           <ExpenseForm key={editing.id} expense={editing} onDone={() => setEditing(null)} />
+        </Sheet>
+      )}
+      {importing && (
+        <Sheet title="Importar de Gmail" onClose={() => setImporting(false)}>
+          <GmailImport settings={settings} onDone={() => setImporting(false)} />
         </Sheet>
       )}
       {recEditing && (
