@@ -80,6 +80,7 @@ export function Login() {
             <div className="relative">
               <TextInput
                 type={showPw ? 'text' : 'password'}
+                aria-label="Contraseña"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 invalid={!!errors.password}
@@ -90,6 +91,7 @@ export function Login() {
               <button
                 type="button"
                 onClick={() => setShowPw((v) => !v)}
+                aria-label={showPw ? 'Ocultar contraseña' : 'Ver contraseña'}
                 className="absolute top-1/2 right-2 -translate-y-1/2 rounded-xl px-3 py-2 text-sm font-bold text-accent active:bg-subtle"
               >
                 {showPw ? 'Ocultar' : 'Ver'}
