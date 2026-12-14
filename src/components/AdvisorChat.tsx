@@ -1,110 +1,188 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { displayName } from '../lib/account'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { displayName } from '../lib/account'
 import { db, type Settings } from '../db/schema'
 import { useMonthData } from '../hooks/data'
+import { useAgent } from '../hooks/invest'
 import type { Diagnosis } from '../lib/advisor'
-import { answer, canAfford, TOPIC_QUESTION, type Answer, type Topic } from '../lib/advisorChat'
-import { formatMoney } from '../lib/money'
-import { currentMonthKey, monthLabel } from '../lib/months'
+import { reply, SUGGESTIONS, type BrainAnswer, type BrainContext } from '../lib/advisorBrain'
+import { computeNetIncome } from '../lib/income'
+import { installmentStatus } from '../lib/installments'
+import { monthInsights } from '../lib/insights'
+import { currentMonthKey, monthLabel, prevMonth, todayISO } from '../lib/months'
 import { debtOverview } from '../lib/summary'
-import { validateAmount } from '../lib/validation'
-import { MoneyInput } from './ui'
+import { useNav } from './navContext'
+import { ChevronRight } from './icons'
 
-type Msg = { from: 'yo' | 'asesor'; text: string; verdict?: Answer['verdict'] }
+type Msg = { id: number; from: 'yo' | 'asesor'; text: string; verdict?: BrainAnswer['verdict']; go?: BrainAnswer['go'] }
 
-const VERDICT: Record<NonNullable<Answer['verdict']>, { label: string; cls: string }> = {
+const VERDICT: Record<NonNullable<BrainAnswer['verdict']>, { label: string; cls: string }> = {
   si: { label: 'Bien', cls: 'bg-accent-soft text-accent-ink' },
   cuidado: { label: 'Con cuidado', cls: 'bg-warn-soft text-warn-ink' },
   no: { label: 'Mejor no', cls: 'bg-danger-soft text-danger-ink' },
 }
 
-/** Chat del asesor: responde con tus números, sin internet y sin costo. */
+// La conversación se mantiene mientras la app está abierta (solo en memoria, no se guarda).
+let saved: Msg[] | null = null
+let nextId = 1
+
+/** Chat del asesor: preguntas libres (varias a la vez), respuestas con tus números. Sin internet y sin costo. */
 export function AdvisorChat({ settings, diagnosis }: { settings: Settings; diagnosis: Diagnosis }) {
+  const nav = useNav()
   const month = currentMonthKey()
   const data = useMonthData(month, settings)
-  const debts = useLiveQuery(() => db.debts.toArray(), [])
-  const [msgs, setMsgs] = useState<Msg[]>([
-    {
-      from: 'asesor',
-      text: `Hola${settings.profile?.name?.trim() ? `, ${displayName(settings.profile.name)}` : ''}. Pregúntame lo que quieras de esta lista, o escribe el precio de algo y te digo si te alcanza.`,
-    },
-  ])
-  const [price, setPrice] = useState('')
-  const [error, setError] = useState<string>()
+  const prev = useMonthData(prevMonth(month), settings)
+  const invest = useAgent(settings)
+  const extra = useLiveQuery(async () => ({ debts: await db.debts.toArray(), goals: await db.goals.toArray(), installments: await db.installments.toArray() }), [])
+  const name = displayName(settings.profile?.name)
+  const [msgs, setMsgs] = useState<Msg[]>(
+    () =>
+      saved ?? [
+        {
+          id: nextId++,
+          from: 'asesor',
+          text: `Hola${name ? `, ${name}` : ''}. Pregúntame lo que quieras de tu dinero, con tus palabras y varias cosas a la vez. Por ejemplo: “¿cómo voy y cuánto gasté en comida?”`,
+        },
+      ],
+  )
+  const [text, setText] = useState('')
+  const [thinking, setThinking] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
-    if (msgs.length > 1) endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [msgs])
+    saved = msgs
+    if (msgs.length > 1 || thinking) endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [msgs, thinking])
 
-  if (!data || !debts) return null
-  const active = debts.filter((d) => d.balanceCents > 0).map((d) => ({ ...d, id: d.id! }))
+  if (!data || !prev || !extra) return null
+  const today = todayISO()
+  const active = extra.debts.filter((d) => d.balanceCents > 0).map((d) => ({ ...d, id: d.id! }))
   const ov = debtOverview(active, settings.debtExtraCents, month)
-  const ctx = {
+  const income = computeNetIncome(settings.income.grossCents, settings.income.deductions)
+  const ctx: BrainContext = {
     summary: data.summary,
     diagnosis,
     freedomText: ov.freedomMonth ? monthLabel(ov.freedomMonth) : null,
     debtCount: active.length,
+    name,
+    today,
+    month,
+    expenses: data.expenses,
+    prevExpenses: prev.expenses,
+    goals: extra.goals,
+    debts: active,
+    installments: extra.installments.map((p) => ({ concept: p.concept, ...installmentStatus(p, month) })),
+    emergencySavedCents: settings.emergencySavedCents,
+    invest: invest ? { verdict: invest.verdict, headline: invest.headline, summary: invest.summary, monthlyCents: invest.monthlyCents } : undefined,
+    grossCents: income.grossCents,
+    deductionsCents: income.deductionsCents,
+    daysLeft: monthInsights(data.expenses, month, today).daysLeft,
   }
 
-  const ask = (question: string, a: Answer) => setMsgs((m) => [...m, { from: 'yo', text: question }, { from: 'asesor', ...a }])
+  function ask(question: string) {
+    const q = question.trim()
+    if (!q || thinking) return
+    const answers = reply(q.slice(0, 500), ctx)
+    setMsgs((m) => [...m, { id: nextId++, from: 'yo', text: q }])
+    setText('')
+    setThinking(true)
+    // Una pausa corta para que se sienta como una conversación.
+    setTimeout(() => {
+      setMsgs((m) => [...m, ...answers.map((a) => ({ id: nextId++, from: 'asesor' as const, ...a }))])
+      setThinking(false)
+    }, 450)
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    const v = validateAmount(price, { label: 'El precio' })
-    if (!v.ok) return setError(v.error)
-    setError(undefined)
-    ask(`¿Me alcanza para algo de ${formatMoney(v.value)}?`, canAfford(v.value, ctx))
-    setPrice('')
+    ask(text)
   }
+
+  const fresh = msgs.length === 1
 
   return (
     <div className="space-y-4">
       <ul className="space-y-3" aria-live="polite">
-        {msgs.map((m, i) => (
-          <li key={i} className={`flex ${m.from === 'yo' ? 'justify-end' : 'justify-start'}`}>
+        {msgs.map((m) => (
+          <li key={m.id} className={`flex ${m.from === 'yo' ? 'justify-end' : 'justify-start'}`}>
             <div
-              className={`animate-rise max-w-[85%] rounded-[20px] px-4 py-3 text-[15px] leading-relaxed ${
+              className={`animate-rise max-w-[86%] rounded-[20px] px-4 py-3 text-[15px] leading-relaxed ${
                 m.from === 'yo' ? 'rounded-br-lg bg-primary text-on-primary' : 'rounded-bl-lg bg-subtle text-ink'
               }`}
             >
               {m.verdict && <span className={`mb-1.5 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${VERDICT[m.verdict].cls}`}>{VERDICT[m.verdict].label}</span>}
-              <p>{m.text}</p>
+              <p className="whitespace-pre-line">{m.text}</p>
+              {m.go && (
+                <button
+                  type="button"
+                  onClick={() => (m.go!.sub ? nav.open(m.go!.sub, m.go!.tab) : nav.goTo(m.go!.tab))}
+                  className="mt-2.5 inline-flex items-center gap-0.5 rounded-full bg-surface px-3 py-1.5 text-[13px] font-bold text-accent ring-1 ring-line transition active:scale-95"
+                >
+                  {m.go.label}
+                  <ChevronRight width={15} height={15} strokeWidth={2.4} />
+                </button>
+              )}
             </div>
           </li>
         ))}
+        {thinking && (
+          <li className="flex justify-start" aria-label="El asesor está escribiendo">
+            <div className="flex gap-1 rounded-[20px] rounded-bl-lg bg-subtle px-4 py-4">
+              {[0, 1, 2].map((i) => (
+                <span key={i} className="h-2 w-2 animate-bounce rounded-full bg-muted/70" style={{ animationDelay: `${i * 120}ms` }} />
+              ))}
+            </div>
+          </li>
+        )}
       </ul>
+
+      <form onSubmit={submit} className="flex items-end gap-2 rounded-[22px] bg-subtle p-1.5 ring-1 ring-line focus-within:ring-accent/60">
+        <textarea
+          ref={inputRef}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault()
+              ask(text)
+            }
+          }}
+          rows={1}
+          maxLength={500}
+          enterKeyHint="send"
+          placeholder="Escribe tu pregunta…"
+          aria-label="Escribe tu pregunta al asesor"
+          className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 text-[16px] leading-snug text-ink outline-none placeholder:text-muted [field-sizing:content]"
+        />
+        <button
+          type="submit"
+          disabled={!text.trim() || thinking}
+          aria-label="Enviar pregunta"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-white transition active:scale-95 disabled:opacity-40 dark:text-bg"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M12 19V5M5 12l7-7 7 7" />
+          </svg>
+        </button>
+      </form>
       <div ref={endRef} />
 
-      <form onSubmit={submit} noValidate className="rounded-[20px] bg-subtle p-3">
-        <p className="px-1 pb-2 text-sm font-bold">¿Me alcanza para…?</p>
-        <div className="flex gap-2">
-          <div className="flex-1">
-            <MoneyInput value={price} onChange={(e) => setPrice(e.target.value)} invalid={!!error} aria-label="Precio de lo que quieres comprar" />
-          </div>
-          <button type="submit" className="min-h-12 rounded-2xl bg-accent px-4 font-bold text-white active:scale-95 dark:text-bg">
-            Preguntar
-          </button>
+      <div>
+        <p className="eyebrow mb-2 px-1">{fresh ? 'Prueba con' : 'Más preguntas'}</p>
+        <div className="flex flex-wrap gap-2">
+          {SUGGESTIONS.map((q) => (
+            <button
+              key={q}
+              type="button"
+              onClick={() => ask(q)}
+              disabled={thinking}
+              className="rounded-full bg-surface px-3.5 py-2 text-sm font-semibold text-ink-2 ring-1 ring-line transition active:scale-95 active:bg-subtle"
+            >
+              {q}
+            </button>
+          ))}
         </div>
-        {error && (
-          <p role="alert" className="px-1 pt-1.5 text-sm font-semibold text-danger">
-            {error}
-          </p>
-        )}
-      </form>
-
-      <div className="flex flex-wrap gap-2">
-        {(Object.keys(TOPIC_QUESTION) as Topic[]).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => ask(TOPIC_QUESTION[t], answer(t, ctx))}
-            className="rounded-full bg-surface px-3.5 py-2 text-sm font-semibold text-ink-2 ring-1 ring-line active:scale-95 active:bg-subtle"
-          >
-            {TOPIC_QUESTION[t]}
-          </button>
-        ))}
       </div>
     </div>
   )

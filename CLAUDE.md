@@ -38,6 +38,7 @@ Nunca incluir contraseñas ni claves secretas: esas las guarda Daniel.
 - **Asesor gratuito** (sin IA de pago, basado en reglas):
   - `src/lib/advisor.ts` hace el diagnóstico, da un puntaje y los pasos ordenados.
   - `src/lib/advisorChat.ts` responde "¿me alcanza para…?" y otras preguntas rápidas.
+  - **Chat libre** (Inicio → Tu asesor → Pregúntame, `src/components/AdvisorChat.tsx`, `src/lib/advisorBrain.ts` con pruebas): el usuario escribe (o dicta) lo que quiera, varias preguntas en un mismo mensaje. `reply()` busca los temas (sin tildes ni mayúsculas) y responde cada uno con sus datos: cómo voy, cuánto me queda al día, cuánto gasté en X (busca en el concepto, con sinónimos como comida, transporte, supermercado; también "el mes pasado"), ¿me alcanza para $X?, contra el mes pasado, deudas, deuda o ahorro, cuándo salgo, cuánto ahorrar, fondo de emergencia, metas, diferidos, invertir (veredicto del agente, `src/hooks/invest.ts`), cripto, estafas, sueldo, presupuesto, décimos y fondos de reserva, y cómo usar la app. Máximo 5 respuestas por mensaje; cada una puede traer un botón que abre la pantalla. Si no entiende, da ejemplos. La conversación queda solo en memoria. Para agregar un tema: un `INTENTS` con su regex y su respuesta en `respond()`, con prueba.
   - Hay un cuestionario de bienvenida (Onboarding).
 - **Cuentas y sincronización con Supabase:**
   - Iniciar sesión con usuario y contraseña. Internamente el email es `usuario@usuarios.misfinanzas.app`.

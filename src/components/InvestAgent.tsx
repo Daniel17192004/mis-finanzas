@@ -1,13 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type Settings } from '../db/schema'
-import { useDiagnosis } from '../hooks/advisor'
-import { analyzeInvestment, futureValue, SCAM_CHECKS, type AgentResult, type Signal, type Tone, type Verdict } from '../lib/investAgent'
+import type { Settings } from '../db/schema'
+import { useAgent } from '../hooks/invest'
+import { futureValue, SCAM_CHECKS, type AgentResult, type Signal, type Tone, type Verdict } from '../lib/investAgent'
 import { INVEST_APPS, MARKET } from '../lib/market'
-import { committedByMonth, cuotaLevel } from '../lib/installments'
-import { computeNetIncome } from '../lib/income'
 import { formatMoney, parseMoney } from '../lib/money'
-import { currentMonthKey, todayISO } from '../lib/months'
 import { Field, MoneyInput, Segmented, TextInput } from './ui'
 import { PlanTab } from './InvestPlan'
 import { MenuRow, SubPage } from './nav'
@@ -25,26 +21,6 @@ const TONE_DOT: Record<Tone, string> = { bien: 'bg-accent', atento: 'bg-warn', m
 const FECHA = (iso: string) => {
   const [y, m, d] = iso.split('-').map(Number)
   return new Date(y, m - 1, d).toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' })
-}
-
-/** Junta lo que el agente necesita saber de ti. */
-function useAgent(settings: Settings): AgentResult | undefined {
-  const diagnosis = useDiagnosis(settings)
-  const data = useLiveQuery(async () => ({ debts: await db.debts.toArray(), installments: await db.installments.toArray() }), [])
-  if (!diagnosis || !data) return undefined
-  const net = computeNetIncome(settings.income.grossCents, settings.income.deductions).netCents
-  const cuotas = committedByMonth(data.installments, currentMonthKey(), 1)[0].cents
-  return analyzeInvestment(
-    {
-      emergencyMonths: diagnosis.emergencyCoverageMonths,
-      recommendedMonths: diagnosis.recommendedEmergencyMonths,
-      debts: data.debts.map((d) => ({ creditor: d.creditor, balanceCents: d.balanceCents, annualRatePct: d.annualRatePct })),
-      cuotas: cuotaLevel(cuotas, net),
-      freeCents: diagnosis.freeCents - cuotas,
-    },
-    MARKET,
-    todayISO(),
-  )
 }
 
 /** Fila del menú de Plan con el veredicto del agente. */

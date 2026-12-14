@@ -321,11 +321,18 @@ function Reports({ settings, month, onMonthChange }: { settings: Settings; month
 }
 
 /** Tu asesor: diagnóstico, pasos y preguntas rápidas. */
+// Pestaña del asesor que se vio por última vez (para volver a la conversación).
+let advisorTab: 'plan' | 'chat' = 'plan'
+
 function AdvisorPage({ settings }: { settings: Settings }) {
   const diagnosis = useDiagnosis(settings)
-  const [tab, setTab] = useState<'plan' | 'chat'>('plan')
+  const [tab, setTabState] = useState<'plan' | 'chat'>(advisorTab)
+  const setTab = (t: 'plan' | 'chat') => {
+    advisorTab = t
+    setTabState(t)
+  }
   return (
-    <SubPage title="Tu asesor" subtitle="Tu salud financiera, el siguiente paso y respuestas a “¿me alcanza para…?”.">
+    <SubPage title="Tu asesor" subtitle="Tu salud financiera, el siguiente paso y respuestas a lo que le preguntes.">
       {!diagnosis ? null : (
         <>
           <Card>
