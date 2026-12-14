@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { cloudEnabled, supabase } from '../cloud/client'
 import { biometricErrorMessage } from '../lib/applock'
 import { biometricAvailable, enrollBiometric, verifyBiometric } from '../security/biometric'
@@ -26,7 +26,6 @@ export function LockScreen() {
   const [usePassword, setUsePassword] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const tried = useRef(false)
 
   useEffect(() => {
     if (hasFaceId) return
@@ -69,13 +68,6 @@ export function LockScreen() {
       .catch(() => {})
   }, [])
 
-  useEffect(() => {
-    // Intenta abrir Face ID solo al mostrar la pantalla (si el navegador lo permite sin tocar).
-    if (tried.current) return
-    tried.current = true
-    const cfg = getLockConfig()
-    if (cfg) verifyBiometric(cfg.credId).then(unlockApp, () => {})
-  }, [])
 
   async function submitPassword(e: FormEvent) {
     e.preventDefault()
