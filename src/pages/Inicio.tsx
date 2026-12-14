@@ -77,7 +77,7 @@ export function Inicio({
         <MonthSwitcher month={month} onChange={onMonthChange} />
       </div>
 
-      <section className="hero-glow animate-rise span-all relative overflow-hidden rounded-[26px] p-5 text-hero-ink shadow-xl ring-1 ring-black/5 dark:ring-white/5">
+      <section className="hero-glow animate-rise span-all relative overflow-hidden rounded-[22px] p-4.5 text-hero-ink">
         <p className="text-sm font-semibold text-hero-muted">Disponible este mes</p>
         <p className={`num mt-1 text-[38px] leading-none font-extrabold lg:text-[44px] tracking-tight ${negative ? 'text-[#f2a093]' : ''}`}>
           {formatMoney(s.availableCents)}

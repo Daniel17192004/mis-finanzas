@@ -270,7 +270,7 @@ export function Deudas({ settings }: { settings: Settings }) {
     <div className="page">
       <PageHeader title="Deudas" subtitle="Tu plan para quedar libre" action={<Button onClick={() => setSheet({ type: 'new' })}>+ Deuda</Button>} />
 
-      <section className="hero-glow span-all rounded-[26px] p-5 text-hero-ink shadow-xl">
+      <section className="hero-glow span-all rounded-[22px] p-4.5 text-hero-ink">
         <p className="text-sm font-semibold text-hero-muted">Total que debes</p>
         <p className="num mt-1 text-[36px] leading-none font-extrabold tracking-tight">{formatMoney(total)}</p>
         {active.length > 0 ? (

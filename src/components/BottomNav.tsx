@@ -13,7 +13,7 @@ const TABS: { id: Tab; label: string; Icon: ComponentType<SVGProps<SVGSVGElement
 
 export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
   return (
-    <nav aria-label="Secciones" className="fixed inset-x-0 bottom-0 z-30 border-t lg:hidden border-line bg-surface/85 backdrop-blur-xl">
+    <nav aria-label="Secciones" className="fixed inset-x-0 bottom-0 z-30 border-t lg:hidden border-line/70 bg-surface/80 backdrop-blur-2xl backdrop-saturate-150">
       <ul className="mx-auto grid max-w-lg grid-cols-5 pb-safe">
         {TABS.map(({ id, label, Icon }) => {
           const active = id === tab
@@ -23,10 +23,10 @@ export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => v
                 type="button"
                 onClick={() => onChange(id)}
                 aria-current={active ? 'page' : undefined}
-                className={`relative flex w-full flex-col items-center gap-0.5 pt-2 pb-1.5 text-[10.5px] font-bold transition ${active ? 'text-accent' : 'text-faint'}`}
+                className={`relative flex w-full flex-col items-center gap-0.5 pt-1.5 pb-1 text-[10px] font-semibold tracking-wide transition ${active ? 'text-accent' : 'text-faint'}`}
               >
-                <span className={`absolute top-0 h-[3px] w-8 rounded-b-full transition ${active ? 'bg-accent' : 'bg-transparent'}`} aria-hidden />
-                <Icon width={23} height={23} strokeWidth={active ? 2.2 : 1.8} />
+                <span className={`absolute top-1 h-7 w-12 rounded-full transition ${active ? 'bg-accent-soft' : 'bg-transparent'}`} aria-hidden />
+                <Icon width={21} height={21} strokeWidth={active ? 2.1 : 1.7} className="relative mt-[5px] mb-[3px]" />
                 {label}
               </button>
             </li>
@@ -40,7 +40,7 @@ export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => v
 /** Menú lateral para pantallas grandes (computadora / iPad horizontal). */
 export function SideNav({ tab, onChange, onAdd }: { tab: Tab; onChange: (t: Tab) => void; onAdd: () => void }) {
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface px-4 py-6 lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface/70 px-4 py-6 backdrop-blur-xl lg:flex">
       <div className="mb-8 flex items-center gap-3 px-2">
         <LogoMark width={36} height={36} className="rounded-xl" />
         <span className="text-lg font-extrabold tracking-tight">Olivo</span>

@@ -64,7 +64,7 @@ export function AdvisorChat({ settings, diagnosis }: { settings: Settings; diagn
         {msgs.map((m, i) => (
           <li key={i} className={`flex ${m.from === 'yo' ? 'justify-end' : 'justify-start'}`}>
             <div
-              className={`animate-rise max-w-[85%] rounded-3xl px-4 py-3 text-[15px] leading-relaxed ${
+              className={`animate-rise max-w-[85%] rounded-[20px] px-4 py-3 text-[15px] leading-relaxed ${
                 m.from === 'yo' ? 'rounded-br-lg bg-primary text-on-primary' : 'rounded-bl-lg bg-subtle text-ink'
               }`}
             >
@@ -76,7 +76,7 @@ export function AdvisorChat({ settings, diagnosis }: { settings: Settings; diagn
       </ul>
       <div ref={endRef} />
 
-      <form onSubmit={submit} noValidate className="rounded-3xl bg-subtle p-3">
+      <form onSubmit={submit} noValidate className="rounded-[20px] bg-subtle p-3">
         <p className="px-1 pb-2 text-sm font-bold">¿Me alcanza para…?</p>
         <div className="flex gap-2">
           <div className="flex-1">

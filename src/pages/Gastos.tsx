@@ -78,7 +78,7 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
               role="tab"
               aria-selected={activeF}
               onClick={() => setFilter(f)}
-              className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold transition ${
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-bold transition ${
                 activeF ? color : 'bg-surface text-ink-2 ring-1 ring-line'
               }`}
             >
@@ -95,7 +95,7 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
           {[...groups.entries()].map(([date, items]) => (
             <div key={date}>
               <p className="mb-1.5 px-1 text-xs font-bold text-muted">{shortDate(date)}</p>
-              <ul className="divide-y divide-line overflow-hidden rounded-3xl bg-surface ring-1 ring-line">
+              <ul className="card divide-y divide-line overflow-hidden rounded-[20px] bg-surface">
                 {items.map((e) => (
                   <li key={e.id}>
                     <ListRow

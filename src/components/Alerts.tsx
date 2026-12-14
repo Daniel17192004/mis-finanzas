@@ -18,16 +18,16 @@ const ICON: Record<BudgetAlert['level'], ComponentType<SVGProps<SVGSVGElement>>>
 export function Alerts({ alerts }: { alerts: BudgetAlert[] }) {
   if (alerts.length === 0) return null
   return (
-    <ul className="space-y-2">
+    <ul className="space-y-1.5">
       {alerts.map((a, i) => {
         const Icon = ICON[a.level]
         return (
           <li
             key={i}
             role={a.level === 'danger' ? 'alert' : undefined}
-            className={`animate-rise flex items-start gap-3 rounded-2xl px-4 py-3 text-sm font-semibold ${STYLE[a.level]}`}
+            className={`animate-rise flex items-start gap-2.5 rounded-xl px-3.5 py-2.5 text-[13px] leading-snug font-semibold ${STYLE[a.level]}`}
           >
-            <Icon width={20} height={20} className="mt-px shrink-0" />
+            <Icon width={17} height={17} className="mt-px shrink-0" />
             <span>{a.message}</span>
           </li>
         )

@@ -186,10 +186,10 @@ export default function App() {
         type="button"
         onClick={() => setAdding(true)}
         aria-label="Registrar gasto"
-        className="fixed right-5 z-40 flex h-14 w-14 items-center justify-center rounded-[20px] lg:hidden bg-accent text-white shadow-xl shadow-[#56652a]/35 transition active:scale-95 dark:text-bg"
-        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 70px)' }}
+        className="fixed right-5 z-40 flex h-13 w-13 items-center justify-center rounded-full lg:hidden bg-accent text-white ring-4 ring-bg shadow-[0_10px_24px_-8px_rgba(86,101,42,0.6)] transition active:scale-95 dark:text-bg"
+        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 66px)' }}
       >
-        <PlusIcon width={28} height={28} />
+        <PlusIcon width={24} height={24} />
       </button>
 
       <BottomNav tab={tab} onChange={goTo} />

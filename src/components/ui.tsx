@@ -2,7 +2,7 @@ import type { ReactNode, ButtonHTMLAttributes, InputHTMLAttributes } from 'react
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-3xl bg-surface p-4 shadow-[0_1px_2px_rgba(20,20,18,0.04),0_8px_24px_-12px_rgba(20,20,18,0.08)] ring-1 ring-line ${className}`}>
+    <section className={`card rounded-[20px] bg-surface p-4 ${className}`}>
       {children}
     </section>
   )
@@ -10,10 +10,10 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 
 export function SectionTitle({ children, action, subtitle }: { children: ReactNode; action?: ReactNode; subtitle?: ReactNode }) {
   return (
-    <div className="mb-3 flex items-start justify-between gap-3">
+    <div className="mb-2.5 flex items-start justify-between gap-3">
       <div>
-        <h2 className="text-base font-bold tracking-tight text-ink">{children}</h2>
-        {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
+        <h2 className="text-[15px] font-bold tracking-[-0.01em] text-ink">{children}</h2>
+        {subtitle && <p className="mt-0.5 text-[13px] leading-snug text-muted">{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -23,10 +23,10 @@ export function SectionTitle({ children, action, subtitle }: { children: ReactNo
 /** Encabezado grande de cada pestaña. */
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: ReactNode; action?: ReactNode }) {
   return (
-    <header className="flex items-end justify-between gap-3 pt-2 lg:pt-0">
-      <div>
-        {subtitle && <p className="text-sm font-medium text-muted">{subtitle}</p>}
-        <h1 className="text-[26px] leading-tight font-extrabold lg:text-[30px] tracking-tight text-ink">{title}</h1>
+    <header className="flex items-end justify-between gap-3 pt-1 pb-0.5 lg:pt-0">
+      <div className="min-w-0">
+        {subtitle && <p className="eyebrow truncate">{subtitle}</p>}
+        <h1 className="mt-0.5 text-[24px] leading-tight font-extrabold tracking-[-0.025em] text-ink lg:text-[28px]">{title}</h1>
       </div>
       {action}
     </header>
@@ -37,7 +37,7 @@ type BtnVariant = 'primary' | 'accent' | 'secondary' | 'danger' | 'ghost'
 const BTN: Record<BtnVariant, string> = {
   primary: 'bg-primary text-on-primary active:opacity-85',
   accent: 'bg-accent text-white active:bg-accent-strong dark:text-bg',
-  secondary: 'bg-subtle text-ink ring-1 ring-line active:bg-line',
+  secondary: 'bg-surface text-ink ring-1 ring-line shadow-[0_1px_1px_rgba(20,20,18,0.04)] hover:bg-subtle active:bg-subtle',
   danger: 'bg-danger-soft text-danger-ink active:opacity-80',
   ghost: 'text-ink-2 active:bg-subtle',
 }
@@ -51,7 +51,7 @@ export function Button({
     <button
       type="button"
       {...props}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-[15px] font-bold tracking-tight transition active:scale-[0.98] disabled:opacity-40 ${BTN[variant]} ${className}`}
+      className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-[14px] font-bold tracking-[-0.01em] transition active:scale-[0.98] disabled:opacity-40 ${BTN[variant]} ${className}`}
     />
   )
 }
@@ -64,7 +64,7 @@ export function LinkButton({ className = '', ...props }: ButtonHTMLAttributes<HT
 export function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[13px] font-semibold text-ink-2">{label}</span>
+      <span className="mb-1 block text-[12.5px] font-semibold text-ink-2">{label}</span>
       {children}
       {error ? (
         <span role="alert" className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-danger">
@@ -92,7 +92,7 @@ export function TextInput({ invalid, className = '', ...props }: InputHTMLAttrib
     <input
       {...props}
       aria-invalid={invalid || undefined}
-      className={`block w-full rounded-2xl border bg-surface px-4 py-2.5 text-base text-ink transition outline-none placeholder:text-faint focus:border-accent focus:ring-4 focus:ring-accent/15 ${
+      className={`block w-full rounded-xl border bg-surface px-3.5 py-2.5 text-base text-ink transition outline-none placeholder:text-faint focus:border-accent focus:ring-4 focus:ring-accent/15 ${
         invalid ? 'border-danger ring-4 ring-danger/10' : 'border-line'
       } ${className}`}
     />
@@ -148,7 +148,7 @@ export function Segmented<T extends string>({
   ariaLabel: string
 }) {
   return (
-    <div role="radiogroup" aria-label={ariaLabel} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+    <div role="radiogroup" aria-label={ariaLabel} className="grid gap-1 rounded-xl bg-subtle p-1 ring-1 ring-line" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
       {options.map((o) => {
         const active = o.value === value
         return (
@@ -158,8 +158,8 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(o.value)}
-            className={`min-h-11 rounded-2xl px-2 py-2 text-sm font-bold ring-1 transition active:scale-[0.98] ${
-              active ? (o.activeClass ?? 'bg-primary text-on-primary ring-primary') : 'bg-surface text-ink-2 ring-line'
+            className={`min-h-9 rounded-lg px-2 py-1.5 text-[13px] font-bold transition active:scale-[0.98] ${
+              active ? (o.activeClass ?? 'bg-surface text-ink shadow-[0_1px_3px_rgba(20,20,18,0.12)]') : 'text-muted'
             }`}
           >
             {o.label}
@@ -172,7 +172,7 @@ export function Segmented<T extends string>({
 
 export function EmptyState({ title, children, icon }: { title: string; children?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="rounded-3xl border border-dashed border-line bg-surface/60 px-6 py-8 text-center">
+    <div className="rounded-[20px] border border-dashed border-line bg-surface/60 px-6 py-7 text-center">
       {icon && <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-accent">{icon}</div>}
       <p className="font-bold text-ink">{title}</p>
       {children && <div className="mx-auto mt-1 max-w-xs text-sm text-muted">{children}</div>}
@@ -184,8 +184,8 @@ export function Stat({ label, value, tone }: { label: string; value: string; ton
   const color = tone === 'bad' ? 'text-danger' : tone === 'good' ? 'text-accent' : 'text-ink'
   return (
     <div>
-      <p className="text-xs font-semibold text-muted">{label}</p>
-      <p className={`num mt-0.5 text-xl font-extrabold ${color}`}>{value}</p>
+      <p className="eyebrow">{label}</p>
+      <p className={`num mt-1 text-lg font-extrabold ${color}`}>{value}</p>
     </div>
   )
 }
@@ -207,13 +207,13 @@ export function ListRow({
   onClick?: () => void
 }) {
   return (
-    <button type="button" onClick={onClick} className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition hover:bg-subtle/60 active:bg-subtle">
-      <span className={`h-9 w-1 shrink-0 rounded-full ${barClass}`} aria-hidden />
+    <button type="button" onClick={onClick} className="flex w-full items-center gap-3 px-4 py-2 text-left transition hover:bg-subtle/60 active:bg-subtle">
+      <span className={`h-7 w-[3px] shrink-0 rounded-full ${barClass}`} aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold text-ink">{title}</span>
+        <span className="block truncate text-[14.5px] font-semibold text-ink">{title}</span>
         {subtitle && <span className="block truncate text-xs text-muted">{subtitle}</span>}
       </span>
-      <span className={`num font-bold ${amountClass}`}>{amount}</span>
+      <span className={`num text-[14.5px] font-bold ${amountClass}`}>{amount}</span>
     </button>
   )
 }
