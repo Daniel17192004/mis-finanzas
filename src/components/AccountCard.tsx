@@ -1,0 +1,56 @@
+import { useState } from 'react'
+import { cloudEnabled } from '../cloud/client'
+import { signOutAndClear } from '../cloud/sync'
+import { useSession } from '../cloud/useAuth'
+import { useSyncStatus } from '../cloud/useSyncStatus'
+import { emailToUsername } from '../lib/account'
+import { Button, Card, SectionTitle } from './ui'
+import { toastError } from './toast'
+
+const STATUS: Record<string, { text: string; dot: string }> = {
+  idle: { text: 'Todo guardado en tu cuenta', dot: 'bg-accent' },
+  pending: { text: 'Guardando cambios…', dot: 'bg-warn' },
+  syncing: { text: 'Sincronizando…', dot: 'bg-warn' },
+  offline: { text: 'Sin internet: se subirá al conectarte', dot: 'bg-faint' },
+  error: { text: 'No se pudo sincronizar. Se reintentará.', dot: 'bg-danger' },
+}
+
+export function AccountCard() {
+  const session = useSession()
+  const status = useSyncStatus()
+  const [busy, setBusy] = useState(false)
+  if (!cloudEnabled || !session) return null
+  const st = STATUS[status]
+
+  async function logout() {
+    if (!window.confirm('¿Cerrar sesión? Tus datos quedan guardados en tu cuenta y se borran de este teléfono.')) return
+    setBusy(true)
+    try {
+      await signOutAndClear()
+    } catch (err) {
+      toastError(err)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card>
+      <SectionTitle>Tu cuenta</SectionTitle>
+      <div className="flex items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-lg font-extrabold text-on-primary uppercase">
+          {emailToUsername(session.user.email).slice(0, 1)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-bold">{emailToUsername(session.user.email)}</p>
+          <p className="flex items-center gap-1.5 text-xs text-muted">
+            <span className={`h-2 w-2 rounded-full ${st.dot}`} />
+            {st.text}
+          </p>
+        </div>
+      </div>
+      <Button variant="secondary" className="mt-4 w-full" onClick={logout} disabled={busy}>
+        {busy ? 'Cerrando…' : 'Cerrar sesión'}
+      </Button>
+    </Card>
+  )
+}

@@ -15,6 +15,10 @@ import { Gastos } from './pages/Gastos'
 import { Deudas } from './pages/Deudas'
 import { Plan } from './pages/Plan'
 import { Onboarding } from './pages/Onboarding'
+import { Login } from './pages/Login'
+import { cloudEnabled } from './cloud/client'
+import { useSession } from './cloud/useAuth'
+import { initialSync, startAutoSync, stopAutoSync } from './cloud/sync'
 
 const TABS: Tab[] = ['inicio', 'gastos', 'deudas', 'plan']
 const tabFromHash = (): Tab => {
@@ -22,18 +26,29 @@ const tabFromHash = (): Tab => {
   return TABS.includes(h) ? h : 'inicio'
 }
 
+let initFor: string | null | undefined
 let initPromise: Promise<void> | null = null
-/** Carga los datos iniciales (solo la primera vez) y prepara los meses hasta hoy. */
-function initApp(): Promise<void> {
-  initPromise ??= (async () => {
-    await seedIfEmpty(db)
-    await ensureMonthsUpToNow(db)
-  })()
+/** Sincroniza con la cuenta (si hay), crea la configuración la primera vez y prepara los meses hasta hoy. */
+function initApp(userId: string | null): Promise<void> {
+  if (initPromise === null || initFor !== userId) {
+    initFor = userId
+    initPromise = (async () => {
+      if (userId) await initialSync(userId)
+      await seedIfEmpty(db)
+      await ensureMonthsUpToNow(db)
+    })()
+    initPromise.catch(() => {
+      initPromise = null
+    })
+  }
   return initPromise
 }
 
 export default function App() {
-  const [ready, setReady] = useState(false)
+  const session = useSession()
+  const userId = session?.user.id ?? null
+  const [readyFor, setReadyFor] = useState<string | null | undefined>(undefined)
+  const ready = readyFor !== undefined && readyFor === userId
   const [initError, setInitError] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>(tabFromHash)
   const [month, setMonth] = useState<MonthKey>(currentMonthKey)
@@ -41,14 +56,29 @@ export default function App() {
   const settings = useSettings()
   useApplyTheme(settings?.theme)
 
+  const waitingLogin = cloudEnabled && !session
   useEffect(() => {
-    initApp()
-      .then(() => setReady(true))
+    if (waitingLogin) return
+    let cancelled = false
+    initApp(userId)
+      .then(() => {
+        if (cancelled) return
+        setInitError(null)
+        setReadyFor(userId)
+        if (userId) startAutoSync(userId)
+      })
       .catch((err: unknown) => {
         console.error(err)
-        setInitError('No se pudo abrir la base de datos de la app. Si usas el modo privado de Safari, ábrela en una pestaña normal.')
+        if (cancelled) return
+        setInitError(
+          err instanceof Error && err.message.startsWith('Necesitas') ? err.message : 'No se pudo abrir la app. Revisa tu conexión e inténtalo de nuevo.',
+        )
       })
-  }, [])
+    return () => {
+      cancelled = true
+      stopAutoSync()
+    }
+  }, [userId, waitingLogin])
 
   // Al volver a la app (por ejemplo, al día siguiente), prepara el mes nuevo si cambió.
   useEffect(() => {
@@ -77,10 +107,21 @@ export default function App() {
 
   const closeAdd = useCallback(() => setAdding(false), [])
 
+  if (cloudEnabled && session === null) {
+    return (
+      <>
+        <Toaster />
+        <Login />
+      </>
+    )
+  }
   if (initError) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-lg items-center p-6 text-center">
+      <main className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center gap-5 p-6 text-center">
         <p className="font-semibold text-danger">{initError}</p>
+        <button type="button" className="rounded-2xl bg-primary px-5 py-3 font-bold text-on-primary" onClick={() => window.location.reload()}>
+          Reintentar
+        </button>
       </main>
     )
   }

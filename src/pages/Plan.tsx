@@ -13,6 +13,8 @@ import { CATEGORIES, CATEGORY_LABEL, DEFAULT_RULE, type BudgetRule } from '../li
 import { validateAmount, validateDate, validateInteger, validateText } from '../lib/validation'
 import { CAT_STYLE } from '../components/catStyle'
 import { Sheet } from '../components/Sheet'
+import { AccountCard } from '../components/AccountCard'
+import { cloudEnabled } from '../cloud/client'
 import { Button, Card, Field, MoneyInput, PageHeader, ProgressBar, SectionTitle, Segmented, Stat, TextInput } from '../components/ui'
 import { showToast, toastError } from '../components/toast'
 
@@ -543,8 +545,10 @@ export function Plan({ settings }: { settings: Settings }) {
         />
       </Card>
 
+      <AccountCard />
+
       <p className="px-2 pb-4 text-center text-xs text-faint">
-        Mis Finanzas · Sin cuentas ni servidores: nada sale de tu teléfono.
+        Mis Finanzas · {cloudEnabled ? 'Tus datos se guardan en tu cuenta y funcionan sin internet.' : 'Sin cuentas ni servidores: nada sale de tu teléfono.'}
       </p>
     </div>
   )
