@@ -11,7 +11,7 @@ Cuando lo pida (por ejemplo, para seguir en otra cuenta de Claude), entrégale e
 4. La tarea programada diaria "Actualizar mercado Olivo" vive en la cuenta de Claude que la creó (en claude.ai/code/routines): si cambia de cuenta, hay que crearla de nuevo con el texto de `.claude/skills/actualizar-mercado/TAREA-DIARIA.md` (todos los días, 17:43 hora de Ecuador, sesión nueva cada vez).
 Nunca incluir contraseñas ni claves secretas: esas las guarda Daniel.
 
-**Además, mándaselo por correo** a su Gmail personal con el conector de Gmail (asunto "Olivo: todo sobre la app"). Su correo **no se escribe aquí** porque este repo es público: si no lo sabes, pídeselo. Si te pide incluir otras apps suyas (por ejemplo "Plan Vital"), agrégalas al mismo correo.
+**Además, mándaselo por correo** a su Gmail personal con el conector de Gmail (asunto "Olivo: todo sobre la app"). Su correo **no se escribe aquí** porque este repo es público: si no lo sabes, pídeselo. Incluye también **Plan Vital**, otra app de Daniel hecha en Claude (no en este repo). Está en sus artifacts de claude.ai: "Plan Vital" (página web), "Plan Vital dinámico" (página web) y "Manual de procedimientos – Plan Vital" (documento); búscalos con las herramientas de artifacts (`list_artifacts` con "vital"), lee su contenido y adjúntalo o resúmelo en el mismo correo. Los artifacts solo se abren desde su cuenta: el correo es su respaldo si pierde la cuenta. También hubo una sesión de Claude Code "PLAN VITAL PRO" en su computadora.
 
 ## Sobre el dueño
 
