@@ -14,6 +14,7 @@ import { validateAmount, validateDate, validateInteger, validateText } from '../
 import { CAT_STYLE } from '../components/catStyle'
 import { Sheet } from '../components/Sheet'
 import { AccountCard } from '../components/AccountCard'
+import { SecurityCard } from '../components/SecurityCard'
 import { cloudEnabled } from '../cloud/client'
 import { Button, Card, Field, MoneyInput, PageHeader, ProgressBar, SectionTitle, Segmented, Stat, TextInput } from '../components/ui'
 import { showToast, toastError } from '../components/toast'
@@ -544,6 +545,8 @@ export function Plan({ settings }: { settings: Settings }) {
           ]}
         />
       </Card>
+
+      <SecurityCard label={settings.profile?.name ?? ''} />
 
       <AccountCard />
 

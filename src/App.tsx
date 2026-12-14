@@ -18,6 +18,8 @@ import { Onboarding } from './pages/Onboarding'
 import { Login } from './pages/Login'
 import { cloudEnabled } from './cloud/client'
 import { useSession } from './cloud/useAuth'
+import { LockScreen } from './components/LockScreen'
+import { useLocked } from './security/lock'
 import { initialSync, NeedsAdoptChoice, startAutoSync, stopAutoSync } from './cloud/sync'
 
 const TABS: Tab[] = ['inicio', 'gastos', 'deudas', 'plan']
@@ -46,6 +48,7 @@ function initApp(userId: string | null, adopt?: 'keep' | 'discard'): Promise<voi
 
 export default function App() {
   const session = useSession()
+  const locked = useLocked()
   const userId = session?.user.id ?? null
   const [readyFor, setReadyFor] = useState<string | null | undefined>(undefined)
   const ready = readyFor !== undefined && readyFor === userId
@@ -118,6 +121,7 @@ export default function App() {
       </>
     )
   }
+  if (locked) return <LockScreen />
   if (askAdopt && !adopt) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-4 px-5 pt-safe pb-[max(env(safe-area-inset-bottom),1.5rem)]">
