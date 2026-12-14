@@ -4,7 +4,7 @@ Lee este archivo antes de tocar el código. Resume todo lo que se construyó y s
 
 ## Sobre el dueño
 
-- Daniel (GitHub: Daniel17192004), de Ecuador. Escribe en español, informal y muchas veces en mayúsculas. **Responde siempre en español**, simple y directo.
+- Daniel (GitHub: olivoapp; antes Daniel17192004), de Ecuador. Escribe en español, informal y muchas veces en mayúsculas. **Responde siempre en español**, simple y directo.
 - No es programador: explícale los pasos en la app o en las webs (Supabase, GitHub) con lenguaje sencillo.
 - Quiere que los cambios se publiquen solos: hacer commit y push a `main` está bien (GitHub Actions despliega). No crear PR salvo que lo pida.
 
@@ -12,7 +12,9 @@ Lee este archivo antes de tocar el código. Resume todo lo que se construyó y s
 
 **Olivo · Tu dinero en paz**: una app de finanzas personales (PWA) pensada sobre todo para iPhone, que también funciona en computadora.
 
-- Publicada en https://daniel17192004.github.io/mis-finanzas/ (repo `Daniel17192004/mis-finanzas`, rama `main`, workflow `.github/workflows/deploy.yml` hacia GitHub Pages).
+- Publicada en https://olivoapp.github.io (repo `olivoapp/olivoapp.github.io`, rama `main`, workflow `.github/workflows/deploy.yml` hacia GitHub Pages).
+- El link viejo (daniel17192004.github.io/mis-finanzas) ya no funciona.
+- El nombre interno `mis-finanzas` (base de datos IndexedDB en `src/db/schema.ts` y `BACKUP_APP` en `src/db/backup.ts`) **no se cambia**: si se cambia, se pierden los datos guardados en el teléfono y los respaldos viejos dejan de importarse.
 - Dólares con formato de Ecuador (`$1.234,56`). Los montos se guardan en **centavos** (enteros).
 
 ### Funciones
