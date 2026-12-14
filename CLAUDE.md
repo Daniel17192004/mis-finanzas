@@ -42,14 +42,18 @@ Lee este archivo antes de tocar el código. Resume todo lo que se construyó y s
     - Banco Bolivariano "Cuenta Más" (ahorro programado): se propone como gasto fijo en Deudas y ahorro (monto y día de débito).
     - Banco Guayaquil: comprobantes de transferencia interna y a otros bancos (beneficiario, banco destino, comisión, comprobante, concepto).
     - Rol de pagos de RRHH: se propone como sueldo del período; el neto lo confirma el usuario (el monto viene en un PDF que no se lee).
-  - `src/cloud/gmail.ts`: OAuth de Google por redirección (`response_type=token`, permiso `gmail.readonly`, dura 1 hora, guardado solo en el teléfono). `captureGmailRedirect()` en `main.tsx` guarda el permiso al volver y abre Gastos. Lee la API de Gmail directo desde el navegador; no hay servidor.
+  - `src/cloud/gmail.ts`: OAuth de Google (ventana emergente, ver abajo) (`response_type=token`, permiso `gmail.readonly`, dura 1 hora, guardado solo en el teléfono). `captureGmailRedirect()` en `main.tsx` guarda el permiso al volver y abre Gastos. Lee la API de Gmail directo desde el navegador; no hay servidor.
   - `src/components/GmailImport.tsx`: lista para revisar (marcar, cambiar concepto y categoría) y agregar. La categoría se aprende de gastos anteriores con el mismo concepto.
   - Los gastos importados guardan `detail` (tipo, a quién, dónde, hora, banco y cuenta, comisión, comprobante) y `sourceId`. La tabla `importedEmails` (Dexie versión 2) recuerda los correos ya revisados para no repetirlos.
   - El id de cliente OAuth va en `CLIENT_ID` de `src/cloud/gmail.ts` (o la variable `VITE_GOOGLE_CLIENT_ID`). Es público. Mientras esté vacío, la app dice que falta configurarlo.
+  - Formatos vistos en correos reales: Bolivariano (compra nueva y vieja, transferencia enviada/recibida, entre cuentas propias, retiro en cajero, débito de ahorro programado) y Banco Guayaquil (consumo con tarjeta y comprobantes). Las fechas ambiguas (día/mes o mes/día) se resuelven con la fecha del correo. Transferencias a cuentas propias (nombre parecido al titular) y retiros se proponen desmarcados.
+  - Conexión por **ventana emergente** (la app no se recarga): la ventana de Google guarda el permiso y avisa con BroadcastChannel `olivo-gmail`. Si el navegador bloquea la ventana, usa redirección. En la app instalada en iPhone no funciona (almacenamiento separado de Safari): ahí se muestra una guía para abrir Olivo en Safari.
+  - También está en Ajustes ("Importar de Gmail").
   - Para agregar otro banco: pedir capturas de sus correos, escribir el lector en `bankEmails.ts` con pruebas (datos inventados, nunca los reales) y agregar el remitente en `gmailQuery()`.
 - **Ajustes:**
   - Cuenta (cambiar contraseña, pide la actual; cerrar sesión), seguridad, apariencia y volver a hacer el cuestionario.
   - Respaldo JSON y CSV.
+  - Botón "Actualizar ahora" (`src/pwa/update.ts`). La app igual se actualiza sola al abrirse, al volver a primer plano y cada 30 min.
   - **Excel profesional** (`src/export/excel.ts`, exceljs cargado solo al exportar): 9 hojas con fórmulas.
 - **Guía de instalación** (`src/components/InstallGuide.tsx`): pasos para Safari de iPhone, otros navegadores de iPhone, Android, Chrome/Edge en computadora (con botón "Instalar ahora"), Safari en Mac (Añadir al Dock) y Firefox.
 - **Diseño compacto:**

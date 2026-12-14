@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { db, type Settings, type Theme } from '../db/schema'
 import { updateSettings } from '../db/actions'
 import { downloadFile, exportBackup, exportExpensesCsv, importBackup } from '../db/backup'
@@ -7,6 +7,10 @@ import { todayISO } from '../lib/months'
 import { cloudEnabled } from '../cloud/client'
 import { AccountCard } from '../components/AccountCard'
 import { SecurityCard } from '../components/SecurityCard'
+import { GmailImport } from '../components/GmailImport'
+import { Sheet } from '../components/Sheet'
+import { MailIcon } from '../components/icons'
+import { checkForUpdate } from '../pwa/update'
 import { Button, Card, PageHeader, SectionTitle, Segmented } from '../components/ui'
 import { showToast, toastError } from '../components/toast'
 
@@ -93,6 +97,7 @@ function BackupSection() {
 // ---------------- Página ----------------
 
 export function Ajustes({ settings }: { settings: Settings }) {
+  const [gmail, setGmail] = useState(false)
   return (
     <div className="page">
       <PageHeader title="Ajustes" subtitle="Cuenta, seguridad y preferencias" />
@@ -100,6 +105,19 @@ export function Ajustes({ settings }: { settings: Settings }) {
       <AccountCard />
 
       <SecurityCard label={settings.profile?.name ?? ''} />
+
+      <Card>
+        <SectionTitle subtitle="Lee los avisos de tu banco (compras, transferencias, rol de pagos y ahorro) y te propone los movimientos para que los revises.">Importar de Gmail</SectionTitle>
+        <Button variant="secondary" className="w-full" onClick={() => setGmail(true)}>
+          <MailIcon width={18} height={18} /> Revisar mis correos del banco
+        </Button>
+      </Card>
+
+      {gmail && (
+        <Sheet title="Importar de Gmail" onClose={() => setGmail(false)}>
+          <GmailImport settings={settings} onDone={() => setGmail(false)} />
+        </Sheet>
+      )}
 
       <Card>
         <SectionTitle>Apariencia</SectionTitle>
@@ -125,6 +143,20 @@ export function Ajustes({ settings }: { settings: Settings }) {
           }}
         >
           Responder el cuestionario de nuevo
+        </Button>
+      </Card>
+
+      <Card>
+        <SectionTitle subtitle="La app se actualiza sola al abrirla. Si quieres ver ya lo último, toca aquí.">Actualizar la app</SectionTitle>
+        <Button
+          variant="secondary"
+          className="w-full"
+          onClick={async () => {
+            showToast('Buscando actualización…')
+            if (!(await checkForUpdate())) showToast('Sin internet: inténtalo cuando tengas conexión')
+          }}
+        >
+          Actualizar ahora
         </Button>
       </Card>
 

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   cleanMerchant,
   emailToLines,
+  isOwnName,
+  markOwnTransfers,
   parseBankAmount,
   parseBankDate,
   parseBankEmail,
@@ -190,5 +192,84 @@ describe('rol de pagos', () => {
 
   it('ignora correos que no son del banco ni roles', () => {
     expect(parse('<p>Compra ahora con 50% de descuento $10.00</p>', 'Tienda <promo@example.com>')).toBeNull()
+  })
+})
+
+// Formatos reales vistos en los correos (datos cambiados).
+const R = new Date(2026, 11, 3, 10, 30)
+const p2 = (from: string, subject: string, body: string, at = R) => parseBankEmail({ from, subject, body, receivedAt: at })
+const BB = 'Banco Bolivariano <Avisos24@bolivariano.com>'
+
+describe('formatos reales del Bolivariano', () => {
+  it('compra con el formato nuevo (comercio en "Gracias por usar…")', () => {
+    const body = `<div>Gracias por usar tu tarjeta DEBIT CLASICA en SWEET &amp; COFFEE PRIMAX G.</div>
+<table><tr><td>Compra con tarjeta DEBIT CLASICA</td></tr><tr><td>$3.60</td></tr><tr><td>SWEET &amp; COFFEE PRIMAX G</td></tr>
+<tr><td>•••• •••• •••• •061</td></tr><tr><td>Titular</td><td>JUAN PEREZ</td></tr><tr><td>Lugar</td><td>UAYAQUIL, ECUADOR</td></tr>
+<tr><td>Fecha</td><td>2026-12-06 01:21:29</td></tr></table>`
+    const m = p2(BB, '🎄🎅 Compra con tarjeta por 3.60 USD  💳', body) as BankMovement
+    expect(m).toMatchObject({ amountCents: 360, date: '2026-12-06', holder: 'JUAN PEREZ', detail: { type: 'compra', counterparty: 'SWEET & COFFEE PRIMAX G', place: 'Guayaquil, Ecuador', account: '*061', time: '01:21' } })
+  })
+
+  it('compra con el formato viejo (monto y comercio en la misma línea)', () => {
+    const body = `<p>Gracias por usar tu tarjeta DEBIT CLASICA en DPIKEOS G. Banco Bolivariano.</p><h2>Compra con tarjeta DEBIT CLASICA</h2>
+<h3>1.50 USD DPIKEOS G **** **** **** *061</h3><table><tr><td>Fecha</td><td>2026-11-17 13:30:21</td></tr></table>`
+    const m = p2(BB, 'Compra con tarjeta DEBIT CLASICA por 1.50USD en DPIKEOS               G 💳', body) as BankMovement
+    expect(m).toMatchObject({ amountCents: 150, date: '2026-11-17', detail: { counterparty: 'DPIKEOS G', account: '*061' } })
+  })
+
+  it('transferencia a otra persona (fecha en mes/día)', () => {
+    const body = `<p>30.00 USD enviado a MARIA LOPEZ VERA. Gracias por usar 24móvil .</p><table><tr><td>¡Transferencia exitosa!</td></tr>
+<tr><td>$30.00</td></tr><tr><td>Enviado a MARIA LOPEZ VERA, Cta.AHO •••••••525</td></tr>
+<tr><td>Cuenta del débito</td><td>•••••••079</td></tr><tr><td>Fecha</td><td>12/03/2026 10:22:45</td></tr></table>`
+    const m = p2(BB, 'Has realizado una transferencia 💵', body) as BankMovement
+    expect(m).toMatchObject({ direction: 'out', amountCents: 3000, date: '2026-12-03', own: false, detail: { type: 'transferencia', counterparty: 'Maria Lopez Vera', account: '*079', time: '10:22' } })
+    expect(suggestConcept(m)).toBe('Transferencia a Maria Lopez Vera')
+  })
+
+  it('transferencia a tu propia cuenta sale como "entre tus cuentas"', () => {
+    const body = `<table><tr><td>¡Transferencia exitosa!</td></tr><tr><td>$22.00</td></tr><tr><td>Transferidos a tu Cta. AHO •••••••079</td></tr>
+<tr><td>Cuenta del débito</td><td>•••••••085</td></tr><tr><td>Fecha</td><td>12/04/2026 22:21:35</td></tr></table>`
+    const m = p2(BB, 'Has realizado una transferencia a tu cuenta  💵', body, new Date(2026, 11, 4, 22, 30)) as BankMovement
+    expect(m).toMatchObject({ amountCents: 2200, date: '2026-12-04', own: true })
+  })
+
+  it('retiro en cajero', () => {
+    const body = `<table><tr><td>Retiro con tu tarjeta DEBIT CLASICA</td></tr><tr><td>$50.00</td></tr><tr><td>CHIMBORAZO 3310 Y AZUA</td></tr>
+<tr><td>•••• •••• •••• •061</td></tr><tr><td>Lugar</td><td>ECUADOR, GUAYAQUIL</td></tr><tr><td>Fecha</td><td>2026-12-01 17:56:19</td></tr></table>`
+    const m = p2(BB, 'Retiro con tarjeta DEBIT CLASICA por 50.00 USD 💳', body) as BankMovement
+    expect(m).toMatchObject({ amountCents: 5000, detail: { type: 'retiro', counterparty: 'Cajero automático', place: 'Chimborazo 3310 y Azua, Ecuador, Guayaquil' } })
+    expect(suggestConcept(m)).toBe('Retiro de efectivo')
+  })
+
+  it('débito del ahorro programado (fecha en día/mes)', () => {
+    const body = `<table><tr><td>Débito ahorro programado exitoso</td></tr><tr><td>JUAN PEREZ Se ha debitado exitosamente de tu Cuenta XXXXXXX079 y se ha acreditado tu aporte mensual a tu Cuenta CUENTA MAS No. XXXXXXX085</td></tr>
+<tr><td>$172.00</td></tr><tr><td>Fecha</td><td>01/12/2026 16:56:29</td></tr></table>`
+    const m = p2(BB, 'Ahorro programado de tu CUENTA MAS', body, new Date(2026, 11, 1, 23, 0)) as BankMovement
+    expect(m).toMatchObject({ amountCents: 17200, date: '2026-12-01', own: true, detail: { type: 'ahorro', counterparty: 'Cuenta Mas' } })
+    expect(suggestCategory(m.detail)).toBe('deuda_ahorro')
+  })
+
+  it('ignora publicidad y avisos de acceso', () => {
+    expect(p2(BB, '🎄Cada $50 de consumo te llevan a ganar $30,000 💰', '<p>Regístrate y participa por $30000.</p><p>Consumo mínimo $50.00</p>')).toBeNull()
+    expect(p2(BB, 'Ingreso exitoso 24móvil ✅', '<p>¡Ingreso exitoso!</p><p>Fecha 17/11/2026 21:41:50</p>')).toBeNull()
+  })
+})
+
+describe('formatos reales del Banco Guayaquil', () => {
+  it('consumo con tarjeta de débito', () => {
+    const body = `<div class="preheader">Consumo nacional con tu tarjeta MASTERCARD DEBIT </div><h1>Detalle de tu consumo</h1><h2>$2.90</h2>
+<p>BOMBON CENTRO SUR      </p><div><p>MASTERCARD DEBIT &#8211; 514440-XXXXXX-9000</p><hr>Consumo nacional 2026/12/10 A LAS 12:44:14</p></div>`
+    const m = p2('Banco Guayaquil <BancoGuayaquil@bancoguayaquil.com>', 'Consumo por $ 2.90 en BOMBON CENTRO SUR', body, new Date(2026, 11, 11)) as BankMovement
+    expect(m).toMatchObject({ amountCents: 290, date: '2026-12-10', detail: { type: 'compra', counterparty: 'BOMBON CENTRO SUR', account: '*9000', time: '12:44', bank: 'Banco Guayaquil' } })
+  })
+
+  it('reconoce transferencias a tu mismo nombre', () => {
+    expect(isOwnName('Gonzalez Andrade Juan Carlos', ['JUAN GONZALEZ'])).toBe(true)
+    expect(isOwnName('Andrade Alvarado Maria', ['PEREZ ANDRADE JUAN CARLOS'])).toBe(false)
+    const a = p2('Banco Guayaquil', '', GUAYAQUIL_INTERNA.replace('Mora Vera Ana Del Ci', 'JUAN CARLOS PEREZ'), new Date(2026, 11, 12)) as BankMovement
+    const b = p2('Banco Guayaquil', '', GUAYAQUIL_OTRO_BANCO, new Date(2026, 11, 10)) as BankMovement
+    markOwnTransfers([a, b])
+    expect(a.own).toBe(true)
+    expect(b.own).toBeFalsy()
   })
 })

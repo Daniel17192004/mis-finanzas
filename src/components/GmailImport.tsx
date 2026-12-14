@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { db, type Settings } from '../db/schema'
 import { saveGmailImport, type GmailImportItem } from '../db/actions'
-import { fetchBankEmails, gmailConfigured, GmailAuthError, hasGmailToken, startGmailAuth, type FoundEmail } from '../cloud/gmail'
-import { MOVEMENT_LABEL, suggestCategory, suggestConcept, type BankMovement } from '../lib/bankEmails'
+import { connectGmail, fetchBankEmails, gmailConfigured, GmailAuthError, hasGmailToken, isIosHomeScreenApp, type FoundEmail } from '../cloud/gmail'
+import { markOwnTransfers, MOVEMENT_LABEL, suggestCategory, suggestConcept, type BankMovement } from '../lib/bankEmails'
 import { centsToInput, formatMoney } from '../lib/money'
 import { monthLabel, shortDate } from '../lib/months'
 import { computeNetIncome } from '../lib/income'
@@ -29,7 +29,7 @@ interface Row {
   net: string
 }
 
-type Phase = { name: 'connect' } | { name: 'loading'; done: number; total: number } | { name: 'review' } | { name: 'error'; message: string }
+type Phase = { name: 'connect'; error?: string } | { name: 'waiting' } | { name: 'loading'; done: number; total: number } | { name: 'review' } | { name: 'error'; message: string }
 
 /** Revisa los correos del banco y propone gastos e ingresos para agregar. */
 export function GmailImport({ settings, onDone }: { settings: Settings; onDone: () => void }) {
@@ -47,6 +47,7 @@ export function GmailImport({ settings, onDone }: { settings: Settings; onDone: 
       // Si ya registraste antes un gasto con el mismo concepto, usa su categoría.
       const recent = await db.expenses.orderBy('date').reverse().limit(300).toArray()
       const learned = new Map(recent.map((e) => [e.concept.toLowerCase(), e.category] as const).reverse())
+      markOwnTransfers(found.map((f) => f.parsed))
       const next: Row[] = []
       for (const email of found) {
         const p = email.parsed
@@ -60,13 +61,15 @@ export function GmailImport({ settings, onDone }: { settings: Settings; onDone: 
         } else {
           const concept = suggestConcept(p)
           const category = learned.get(concept.toLowerCase()) ?? suggestCategory(p.detail)
-          next.push({ email, selected: true, concept, category, net: '' })
+          // Entre tus cuentas o retiros de efectivo: se proponen desmarcados (no son gastos en sí).
+          const selected = !p.own && p.detail.type !== 'retiro'
+          next.push({ email, selected, concept, category, net: '' })
         }
       }
       setRows(next)
       setPhase({ name: 'review' })
     } catch (e) {
-      if (e instanceof GmailAuthError) setPhase({ name: 'connect' })
+      if (e instanceof GmailAuthError) setPhase({ name: 'connect', error: e.message })
       else setPhase({ name: 'error', message: e instanceof Error ? e.message : 'No se pudieron leer los correos.' })
     }
   }, [days, settings.income])
@@ -145,6 +148,32 @@ export function GmailImport({ settings, onDone }: { settings: Settings; onDone: 
     </div>
   )
 
+  async function connect() {
+    setPhase({ name: 'waiting' })
+    try {
+      await connectGmail()
+      await load()
+    } catch (e) {
+      setPhase({ name: 'connect', error: e instanceof Error ? e.message : 'No se pudo conectar.' })
+    }
+  }
+
+  if (phase.name === 'waiting') {
+    return (
+      <div className="space-y-4 py-6 text-center">
+        <p className="font-bold">Esperando a Google…</p>
+        <p className="text-sm text-muted">Elige tu cuenta y da el permiso en la ventana que se abrió. Luego vuelve aquí.</p>
+        <Button variant="secondary" className="w-full" onClick={() => setPhase({ name: 'connect' })}>
+          Cancelar
+        </Button>
+      </div>
+    )
+  }
+
+  if (phase.name === 'connect' && isIosHomeScreenApp()) {
+    return <SafariGuide />
+  }
+
   if (phase.name === 'connect') {
     return (
       <div className="space-y-4">
@@ -155,13 +184,21 @@ export function GmailImport({ settings, onDone }: { settings: Settings; onDone: 
         <ul className="space-y-1.5 text-sm text-muted">
           <li>• Solo lectura: Olivo no puede enviar ni borrar correos.</li>
           <li>• Los correos se leen en tu teléfono y no se guardan en ningún servidor.</li>
-          <li>• Por ahora entiende Banco Bolivariano y Banco Guayaquil.</li>
+          <li>• Entiende Banco Bolivariano y Banco Guayaquil: compras, transferencias, retiros, ahorro programado y rol de pagos.</li>
         </ul>
         {periodPicker}
-        <Button className="w-full py-3.5 text-base" onClick={startGmailAuth}>
+        {phase.error && (
+          <p role="alert" className="text-sm font-semibold text-danger">
+            {phase.error}
+          </p>
+        )}
+        <Button className="w-full py-3.5 text-base" onClick={() => void connect()}>
           Conectar Gmail
         </Button>
-        <p className="text-xs text-muted">Google te pedirá elegir la cuenta donde te llegan los avisos del banco. El permiso dura 1 hora.</p>
+        <p className="text-xs text-muted">
+          Se abre una ventana de Google: elige la cuenta donde te llegan los avisos del banco, toca Continuar y marca el permiso de
+          Gmail. Dura 1 hora.
+        </p>
       </div>
     )
   }
@@ -286,7 +323,7 @@ function RowView({ row, onChange }: { row: Row; onChange: (p: Partial<Row>) => v
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex items-start justify-between gap-2">
           <p className={`text-xs font-bold ${isIncome ? 'text-accent' : 'text-muted'}`}>
-            {isIncome ? 'Ingreso' : 'Gasto'} · {MOVEMENT_LABEL[m.detail.type]} · {shortDate(m.date)}
+            {m.own ? 'Entre tus cuentas' : isIncome ? 'Ingreso' : 'Gasto'} · {MOVEMENT_LABEL[m.detail.type]} · {shortDate(m.date)}
           </p>
           <p className={`num font-extrabold ${isIncome ? 'text-accent' : ''}`}>
             {isIncome ? '+' : ''}
@@ -305,7 +342,46 @@ function RowView({ row, onChange }: { row: Row; onChange: (p: Partial<Row>) => v
           <Segmented ariaLabel="Categoría" value={row.category} options={categoryOptions} onChange={(c) => onChange({ category: c })} />
         )}
         <MovementDetailView detail={m.detail} compact />
+        {m.own && (
+          <p className="text-xs text-muted">
+            {m.detail.type === 'ahorro'
+              ? 'Ya cuenta si tienes el ahorro como gasto fijo. Márcalo solo si no lo tienes.'
+              : 'Parece que va a una cuenta tuya, así que no es un gasto. Márcalo si no lo es.'}
+          </p>
+        )}
+        {m.detail.type === 'retiro' && (
+          <p className="text-xs text-muted">Márcalo si no vas a registrar en qué gastas ese efectivo.</p>
+        )}
       </div>
+    </div>
+  )
+}
+
+/** En la app instalada del iPhone, Google no puede devolver el permiso: hay que hacerlo desde Safari. */
+function SafariGuide() {
+  const link = 'https://olivoapp.github.io/#gastos'
+  return (
+    <div className="space-y-4 text-sm text-ink-2">
+      <p>
+        En la app instalada del iPhone, Apple no deja que Google le devuelva el permiso a Olivo. Hazlo desde <strong>Safari</strong>:
+      </p>
+      <ol className="list-decimal space-y-1.5 pl-5">
+        <li>Copia el link con el botón de abajo.</li>
+        <li>Abre Safari, pégalo y entra con tu usuario de Olivo.</li>
+        <li>Toca Gmail, conecta e importa.</li>
+      </ol>
+      <p className="text-muted">Lo que importes en Safari se guarda en tu cuenta y aparece aquí solo.</p>
+      <Button
+        className="w-full"
+        onClick={() =>
+          navigator.clipboard
+            .writeText(link)
+            .then(() => showToast('Link copiado. Pégalo en Safari.'))
+            .catch(() => showToast(link, 'info'))
+        }
+      >
+        Copiar link para Safari
+      </Button>
     </div>
   )
 }

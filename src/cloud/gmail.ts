@@ -29,10 +29,10 @@ function redirectUri(): string {
   return `${window.location.origin}${window.location.pathname}`
 }
 
-/** Lleva a la pantalla de Google para dar permiso. Al volver, la app abre Gastos. */
-export function startGmailAuth(): void {
-  const state = crypto.randomUUID()
-  localStorage.setItem(STATE_KEY, state)
+const RESULT_KEY = 'olivo-gmail-result'
+const CHANNEL = 'olivo-gmail'
+
+function authUrl(state: string): string {
   const params = new URLSearchParams({
     client_id: CLIENT_ID,
     redirect_uri: redirectUri(),
@@ -41,26 +41,99 @@ export function startGmailAuth(): void {
     include_granted_scopes: 'true',
     state,
   })
-  window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params}`)
+  return `https://accounts.google.com/o/oauth2/v2/auth?${params}`
+}
+
+/** App instalada en la pantalla de inicio del iPhone: ahí Google no puede devolver el permiso a Olivo. */
+export function isIosHomeScreenApp(): boolean {
+  return (navigator as Navigator & { standalone?: boolean }).standalone === true
 }
 
 /**
- * Se llama al arrancar la app: si venimos de Google, guarda el permiso,
- * limpia la dirección y deja la app en la pestaña Gastos.
+ * Abre Google en una ventana aparte para dar permiso. Olivo no se recarga:
+ * la ventana guarda el permiso y avisa a la app (misma memoria del navegador).
+ * Si el navegador bloquea la ventana, se usa la página completa.
  */
-export function captureGmailRedirect(): void {
+export function connectGmail(): Promise<void> {
+  const id = crypto.randomUUID()
+  localStorage.removeItem(RESULT_KEY)
+  localStorage.setItem(STATE_KEY, `${id}.p`)
+  const popup = window.open(authUrl(`${id}.p`), 'olivo-gmail', 'popup,width=480,height=680')
+  if (!popup) {
+    localStorage.setItem(STATE_KEY, id)
+    window.location.assign(authUrl(id))
+    return new Promise(() => {})
+  }
+  return new Promise((resolve, reject) => {
+    const bc = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL) : null
+    const finish = () => {
+      if (hasGmailToken()) {
+        cleanup()
+        resolve()
+        return true
+      }
+      const result = localStorage.getItem(RESULT_KEY)
+      if (result) {
+        cleanup()
+        reject(new GmailAuthError(result === 'access_denied' ? 'No diste permiso para leer los correos.' : 'Google no dio el permiso. Inténtalo de nuevo.'))
+        return true
+      }
+      return false
+    }
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === TOKEN_KEY || e.key === RESULT_KEY) finish()
+    }
+    if (bc) bc.onmessage = () => finish()
+    window.addEventListener('storage', onStorage)
+    const poll = setInterval(finish, 1000)
+    const timeout = setTimeout(() => {
+      cleanup()
+      reject(new GmailAuthError('No llegó el permiso de Google. Inténtalo de nuevo.'))
+    }, 5 * 60 * 1000)
+    function cleanup() {
+      clearInterval(poll)
+      clearTimeout(timeout)
+      window.removeEventListener('storage', onStorage)
+      bc?.close()
+    }
+  })
+}
+
+/**
+ * Se llama al arrancar la app: si venimos de Google, guarda el permiso.
+ * - Ventana aparte ("popup"): avisa a Olivo y se cierra. No hay que mostrar la app.
+ * - Página completa: limpia la dirección y deja la app en la pestaña Gastos.
+ */
+export function captureGmailRedirect(): 'popup' | 'page' | null {
   const hash = window.location.hash.slice(1)
-  if (!/(^|&)(access_token|error)=/.test(hash)) return
+  if (!/(^|&)(access_token|error)=/.test(hash)) return null
   const p = new URLSearchParams(hash)
+  const state = p.get('state') ?? ''
   const expected = localStorage.getItem(STATE_KEY)
   localStorage.removeItem(STATE_KEY)
   const token = p.get('access_token')
-  if (token && expected && p.get('state') === expected) {
+  const valid = !!expected && state === expected
+  if (token && valid) {
     const exp = Date.now() + (Number(p.get('expires_in')) || 3600) * 1000 - 60_000
     localStorage.setItem(TOKEN_KEY, JSON.stringify({ token, exp } satisfies StoredToken))
-    sessionStorage.setItem('olivo-gmail-open', '1')
+  } else {
+    localStorage.setItem(RESULT_KEY, p.get('error') ?? 'invalid')
   }
+  if (state.endsWith('.p')) {
+    try {
+      const bc = new BroadcastChannel(CHANNEL)
+      bc.postMessage('done')
+      bc.close()
+    } catch {
+      /* sin BroadcastChannel: Olivo se entera por la memoria compartida */
+    }
+    window.history.replaceState(null, '', window.location.pathname)
+    setTimeout(() => window.close(), 300)
+    return 'popup'
+  }
+  if (token && valid) sessionStorage.setItem('olivo-gmail-open', '1')
   window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#gastos`)
+  return 'page'
 }
 
 /** ¿Hay que abrir la importación al llegar a Gastos? (solo una vez, al volver de Google). */
@@ -88,6 +161,7 @@ export function hasGmailToken(): boolean {
 export function forgetGmailToken(): void {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(STATE_KEY)
+  localStorage.removeItem(RESULT_KEY)
 }
 
 export class GmailAuthError extends Error {}
@@ -101,9 +175,20 @@ async function api<T>(path: string): Promise<T> {
   } catch (e) {
     throw new Error('No hay conexión a internet.', { cause: e })
   }
-  if (res.status === 401 || res.status === 403) {
+  if (res.status === 401) {
     forgetGmailToken()
     throw new GmailAuthError('El permiso de Gmail venció. Conéctalo de nuevo.')
+  }
+  if (res.status === 403) {
+    const body = await res.text().catch(() => '')
+    forgetGmailToken()
+    if (/insufficient|scope/i.test(body)) {
+      throw new GmailAuthError('Falta el permiso para ver tus correos. Al conectar, marca la casilla de Gmail.')
+    }
+    if (/has not been used|disabled|accessNotConfigured/i.test(body)) {
+      throw new Error('La Gmail API no está habilitada en Google Cloud.')
+    }
+    throw new GmailAuthError('Google no dejó leer los correos. Conéctalo de nuevo.')
   }
   if (!res.ok) throw new Error('Gmail no respondió. Inténtalo en un rato.')
   return res.json() as Promise<T>

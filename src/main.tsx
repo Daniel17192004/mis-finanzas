@@ -6,9 +6,10 @@ import './index.css'
 import App from './App'
 import { PrivacyCover } from './components/PrivacyCover'
 import { captureGmailRedirect } from './cloud/gmail'
+import { setRegistration } from './pwa/update'
 
 // Si volvemos de dar permiso en Google, guarda el permiso antes de que la app lea la dirección.
-captureGmailRedirect()
+const gmailReturn = captureGmailRedirect()
 
 /**
  * Actualización automática: la app busca una versión nueva al abrirse,
@@ -19,6 +20,7 @@ registerSW({
   immediate: true,
   onRegisteredSW(_url, registration) {
     if (!registration) return
+    setRegistration(registration)
     const check = () => {
       if (navigator.onLine) registration.update().catch(() => {})
     }
@@ -29,9 +31,20 @@ registerSW({
   },
 })
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-    <PrivacyCover />
-  </StrictMode>,
-)
+const root = createRoot(document.getElementById('root')!)
+if (gmailReturn === 'popup') {
+  // Ventana aparte de Google: solo avisa que ya puede cerrarse (se cierra sola si el navegador lo permite).
+  root.render(
+    <div style={{ fontFamily: 'Manrope Variable, sans-serif', padding: 32, textAlign: 'center' }}>
+      <p style={{ fontSize: 20, fontWeight: 800 }}>Listo ✅</p>
+      <p>Ya puedes cerrar esta ventana y volver a Olivo.</p>
+    </div>,
+  )
+} else {
+  root.render(
+    <StrictMode>
+      <App />
+      <PrivacyCover />
+    </StrictMode>,
+  )
+}

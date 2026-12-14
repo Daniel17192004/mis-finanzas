@@ -6,13 +6,14 @@
 import { parseMoney } from './money'
 import type { Category } from './types'
 
-export type MovementType = 'compra' | 'transferencia' | 'retiro' | 'pago' | 'otro'
+export type MovementType = 'compra' | 'transferencia' | 'retiro' | 'pago' | 'ahorro' | 'otro'
 
 export const MOVEMENT_LABEL: Record<MovementType, string> = {
   compra: 'Compra',
   transferencia: 'Transferencia',
   retiro: 'Retiro',
   pago: 'Pago',
+  ahorro: 'Ahorro',
   otro: 'Movimiento',
 }
 
@@ -47,6 +48,10 @@ export interface BankMovement {
   amountCents: number
   date: string
   detail: MovementDetail
+  /** Titular de la cuenta según el correo (para reconocer transferencias entre tus cuentas). */
+  holder?: string
+  /** Movimiento entre tus propias cuentas: no es gasto ni ingreso (se propone desmarcado). */
+  own?: boolean
 }
 
 export interface PayrollNotice {
@@ -149,16 +154,26 @@ export function parseBankAmount(text: string | undefined): number | null {
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-/** Fecha y hora en "2026-11-11 22:23:48", "04-11-2026 10:33", "12/12/2026 09:03:04". */
-export function parseBankDate(text: string | undefined): { date: string; time?: string } | null {
+/**
+ * Fecha y hora en "2026-11-11 22:23:48", "04-11-2026 10:33", "12/12/2026 09:03:04".
+ * Algunos avisos usan día/mes y otros mes/día ("12/03/2026" = 3 de diciembre):
+ * si hay duda, se elige la fecha más cercana a cuando llegó el correo (`ref`).
+ */
+export function parseBankDate(text: string | undefined, ref?: Date): { date: string; time?: string } | null {
   if (!text) return null
-  let y: number, mo: number, d: number
+  const candidates: [number, number, number][] = []
   const iso = /(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(text)
   const dmy = /(\d{1,2})[-/](\d{1,2})[-/](\d{4})/.exec(text)
-  if (iso) [y, mo, d] = [Number(iso[1]), Number(iso[2]), Number(iso[3])]
-  else if (dmy) [d, mo, y] = [Number(dmy[1]), Number(dmy[2]), Number(dmy[3])]
-  else return null
-  if (mo < 1 || mo > 12 || d < 1 || d > 31 || y < 2000 || y > 2100) return null
+  if (iso) candidates.push([Number(iso[1]), Number(iso[2]), Number(iso[3])])
+  else if (dmy) {
+    const [a, b, y] = [Number(dmy[1]), Number(dmy[2]), Number(dmy[3])]
+    candidates.push([y, b, a])
+    if (a !== b && a <= 12 && b <= 12) candidates.push([y, a, b])
+  } else return null
+  const valid = candidates.filter(([y, mo, d]) => mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 2000 && y <= 2100)
+  if (valid.length === 0) return null
+  const dist = ([y, mo, d]: [number, number, number]) => (ref ? Math.abs(new Date(y, mo - 1, d).getTime() - ref.getTime()) : 0)
+  const [y, mo, d] = valid.reduce((best, c) => (dist(c) < dist(best) ? c : best))
   const t = /\b(\d{1,2}):(\d{2})(?::\d{2})?\b/.exec(text)
   const time = t && Number(t[1]) < 24 ? `${pad(Number(t[1]))}:${t[2]}` : undefined
   return { date: `${y}-${pad(mo)}-${pad(d)}`, time }
@@ -197,7 +212,7 @@ export function cleanMerchant(raw: string): string {
 
 const TITLE_RE = /^(compra|consumo|transferencia|retiro|pago|d[ée]bito|avance|dep[óo]sito|acreditaci[óo]n|recibiste)\b/i
 const IN_RE = /recib|acredit|dep[óo]sito|a tu favor|ingreso/i
-const MASK_RE = /(?:[*•xX]{2,}[\s*•xX]*)\d{3,4}\b/
+const MASK_RE = /(?:[*•xX]{2,}[\s*•xX-]*)\d{3,4}\b/
 
 function typeFromTitle(title: string): MovementType {
   if (/compra|consumo/i.test(title)) return 'compra'
@@ -212,7 +227,7 @@ function typeFromTitle(title: string): MovementType {
  *   Compra con tarjeta DEBIT CLASICA / 1.00 / USD / AIRBNB * HMRS5TQBCW 4 / **** *061
  *   Lugar / ... / Fecha / 2026-11-11 22:23:48
  */
-function parseCardNotice(lines: string[], bank: string, receivedAt: Date): BankMovement | null {
+function parseCardNotice(lines: string[], subject: string, bank: string, receivedAt: Date): BankMovement | null {
   const ti = lines.findIndex((l) => TITLE_RE.test(l))
   if (ti < 0) return null
   const title = lines[ti]
@@ -237,8 +252,12 @@ function parseCardNotice(lines: string[], bank: string, receivedAt: Date): BankM
   const direction = IN_RE.test(title) ? 'in' : 'out'
   const type = typeFromTitle(title)
 
-  // Comercio: la primera línea después del monto que no sea "USD" ni la tarjeta.
+  // Comercio: "Gracias por usar tu tarjeta … en COMERCIO.", el asunto ("… en COMERCIO"),
+  // o la primera línea después del monto que no sea "USD" ni la tarjeta.
+  const thanks = lines.map((l) => /gracias por usar tu .*? en (.+?)(?:\.\s|\.?$)/i.exec(l)?.[1]).find(Boolean)
+  const inSubject = /\ben\s+(.+?)\s*(?:💳|$)/u.exec(subject)?.[1]
   let counterparty =
+    thanks ??
     field(lines, 'Comercio') ??
     field(lines, 'Establecimiento') ??
     field(lines, 'Beneficiario') ??
@@ -250,15 +269,28 @@ function parseCardNotice(lines: string[], bank: string, receivedAt: Date): BankM
       const l = lines[i]
       if (/^(USD|US\$|dólares)$/i.test(l) || MASK_RE.test(l)) continue
       if (/^(titular|lugar|fecha)\b/i.test(l)) break
+      // "1.50 USD DPIKEOS G **** *061": el comercio va en la misma línea del monto.
       counterparty = l
       break
     }
+    const sameLine = /\d\s*USD\s+(.+?)\s*(?:[*•xX]{2,}.*)?$/i.exec(lines[ai])?.[1]
+    if (sameLine && (!counterparty || MASK_RE.test(counterparty) || /^titular\b/i.test(counterparty))) counterparty = sameLine
   }
+  if (!counterparty && inSubject) counterparty = inSubject
+  counterparty = counterparty?.replace(/\s{2,}/g, ' ').trim()
 
   const maskLine = lines.find((l) => MASK_RE.test(l))
   const account = lastDigits(maskLine?.match(MASK_RE)?.[0])
-  const when = parseBankDate(field(lines, 'Fecha') ?? field(lines, 'Fecha y hora') ?? lines.find((l) => parseBankDate(l)?.time))
-  const place = field(lines, 'Lugar') ?? field(lines, 'Ciudad')
+  const when = parseBankDate(
+    field(lines, 'Fecha') ?? field(lines, 'Fecha y hora') ?? lines.find((l) => parseBankDate(l)?.time),
+    receivedAt,
+  )
+  let place = field(lines, 'Lugar') ?? field(lines, 'Ciudad')
+  // Retiro en cajero: la línea después del monto es la dirección del cajero.
+  if (type === 'retiro') {
+    place = [counterparty, place].filter(Boolean).join(', ') || undefined
+    counterparty = 'Cajero automático'
+  }
   const date = when?.date ?? localDate(receivedAt)
 
   return {
@@ -266,9 +298,10 @@ function parseCardNotice(lines: string[], bank: string, receivedAt: Date): BankM
     direction,
     amountCents,
     date,
+    holder: field(lines, 'Titular'),
     detail: clean({
       type,
-      counterparty: counterparty?.trim(),
+      counterparty,
       place: place ? cleanPlace(place) : undefined,
       time: when?.time,
       bank,
@@ -277,9 +310,106 @@ function parseCardNotice(lines: string[], bank: string, receivedAt: Date): BankM
   }
 }
 
+/**
+ * Transferencias del Bolivariano (24móvil):
+ *   ¡Transferencia exitosa! / $30.00 / Enviado a NOMBRE, Cta.AHO •••525
+ *   (o "Transferidos a tu Cta. AHO •••079" si es a tu propia cuenta)
+ *   Cuenta del débito •••079 / Fecha 12/03/2026 10:22:45 (mes/día)
+ */
+function parseBolivarianoTransfer(lines: string[], subject: string, bank: string, receivedAt: Date): BankMovement | null {
+  const ti = lines.findIndex((l) => /transferencia exitosa/i.test(l))
+  if (ti < 0 && !/transferencia/i.test(subject)) return null
+  const start = Math.max(ti, 0)
+  let amountCents: number | null = null
+  for (let i = start; i < Math.min(start + 6, lines.length) && !amountCents; i++) {
+    const m = /^\$\s*(\d[\d.,]*\d)$/.exec(lines[i]) ?? /^(\d[\d.,]*\d)\s*USD\b/i.exec(lines[i])
+    if (m) amountCents = parseBankAmount(m[1])
+  }
+  if (!amountCents) amountCents = parseBankAmount(lines.map((l) => /(\d[\d.,]*\d)\s*USD\s+(?:enviado|transferido)/i.exec(l)?.[1]).find(Boolean))
+  if (!amountCents) return null
+
+  const sentLine = lines.find((l) => /^enviado a\s/i.test(l))
+  const ownLine = lines.find((l) => /^transferidos? a tu (cta|cuenta)/i.test(l))
+  const incoming = lines.slice(start, start + 6).some((l) => /^(recibiste|te (han )?transferido|recibido de)/i.test(l))
+  let counterparty: string | undefined
+  let toAccount: string | undefined
+  if (sentLine) {
+    const m = /^enviado a\s+(.+?)(?:,\s*(cta\.?.*))?$/i.exec(sentLine)
+    counterparty = m?.[1]
+    toAccount = lastDigits(m?.[2])
+  } else if (ownLine) {
+    counterparty = 'Tu cuenta'
+    toAccount = lastDigits(ownLine)
+  }
+  const when = parseBankDate(field(lines, 'Fecha'), receivedAt)
+  return {
+    kind: 'movement',
+    direction: incoming ? 'in' : 'out',
+    amountCents,
+    date: when?.date ?? localDate(receivedAt),
+    own: !!ownLine,
+    detail: clean({
+      type: 'transferencia',
+      counterparty: counterparty ? titleCase(counterparty) : undefined,
+      time: when?.time,
+      bank,
+      account: lastDigits(field(lines, 'Cuenta del débito')),
+      toBank: /otro banco/i.test(subject) ? undefined : bank,
+      note: toAccount ? `Cuenta destino ${toAccount}` : undefined,
+    }),
+  }
+}
+
+/** "Débito ahorro programado exitoso … $172.00": el aporte mensual a la Cuenta Más. */
+function parseSavingsDebit(lines: string[], bank: string, receivedAt: Date): BankMovement | null {
+  const ti = lines.findIndex((l) => /d[ée]bito ahorro programado/i.test(l))
+  if (ti < 0) return null
+  const amountLine = lines.slice(ti, ti + 6).find((l) => /^\$\s*\d/.test(l))
+  const amountCents = parseBankAmount(amountLine)
+  if (!amountCents) return null
+  const when = parseBankDate(field(lines, 'Fecha'), receivedAt)
+  const name = lines.map((l) => /a tu cuenta (cuenta [a-záéíóú]+)/i.exec(l)?.[1]).find(Boolean)
+  return {
+    kind: 'movement',
+    direction: 'out',
+    amountCents,
+    date: when?.date ?? localDate(receivedAt),
+    own: true,
+    detail: clean({ type: 'ahorro', counterparty: name ? titleCase(name) : 'Ahorro programado', time: when?.time, bank }),
+  }
+}
+
+/**
+ * ¿Es una transferencia entre tus cuentas? Sí, si el destinatario comparte
+ * al menos 2 palabras del nombre del titular ("Gonzalez Andrade Daniel" ↔ "DANIEL GONZALEZ").
+ */
+export function isOwnName(counterparty: string | undefined, holders: Iterable<string>): boolean {
+  if (!counterparty) return false
+  const words = (s: string) => new Set(s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-zñ]+/).filter((w) => w.length >= 3))
+  const cp = words(counterparty)
+  for (const h of holders) {
+    let shared = 0
+    for (const w of words(h)) if (cp.has(w)) shared++
+    if (shared >= 2) return true
+  }
+  return false
+}
+
+/** Marca como "entre tus cuentas" las transferencias a tu mismo nombre (usa los titulares vistos en los correos). */
+export function markOwnTransfers(items: ParsedEmail[]): void {
+  const holders = new Set<string>()
+  for (const it of items) if (it.kind === 'movement' && it.holder) holders.add(it.holder)
+  for (const it of items) {
+    if (it.kind === 'movement' && it.detail.type === 'transferencia' && !it.own && isOwnName(it.detail.counterparty, holders)) it.own = true
+  }
+}
+
 /** "15-800-5959, UNITED KINGDOM" → "United Kingdom" (quita teléfonos y códigos). */
 function cleanPlace(raw: string): string {
-  const parts = raw.split(',').map((p) => p.trim()).filter((p) => p && !/^[\d\s+()-]+$/.test(p))
+  const parts = raw
+    .split(',')
+    .map((p) => p.trim().replace(/^UAYAQUIL$/i, 'GUAYAQUIL'))
+    .filter((p) => p && !/^[\d\s+()-]+$/.test(p))
   return titleCase(parts.join(', ') || raw)
 }
 
@@ -306,13 +436,14 @@ function parseTransferReceipt(lines: string[], bank: string, receivedAt: Date): 
   const note = field(lines, 'Concepto')
   const ref = lines.slice(ti, ti + 4).join(' ').match(/comprobante\s*no\.?\s*:?\s*(\d+)/i)?.[1]
   const whenLine = lines.find((l) => /\d{1,2}\/\d{1,2}\/\d{4}\s+\d{1,2}:\d{2}/.test(l)) ?? field(lines, 'Fecha')
-  const when = parseBankDate(whenLine)
+  const when = parseBankDate(whenLine, receivedAt)
 
   return {
     kind: 'movement',
     direction: 'out',
     amountCents,
     date: when?.date ?? localDate(receivedAt),
+    holder: field(lines, 'Titular Cuenta', 0, bi >= 0 ? bi : lines.length)?.replace(/\.$/, ''),
     detail: clean({
       type: 'transferencia',
       counterparty: name ? titleCase(name.replace(/\.$/, '')) : undefined,
@@ -383,7 +514,15 @@ export function parseBankEmail(email: EmailInput): ParsedEmail | null {
     const isPayroll = /rol(es)? de pagos?/i.test(`${email.from}\n${email.subject}\n${lines.slice(0, 20).join('\n')}`)
     return isPayroll ? parsePayroll(lines, email.subject, email.receivedAt) : null
   }
-  return parseSavingsPlan(lines, bank) ?? parseTransferReceipt(lines, bank, email.receivedAt) ?? parseCardNotice(lines, bank, email.receivedAt)
+  // Publicidad del banco ("Cada $50 de consumo te llevan a ganar…"): no es un movimiento.
+  if (/reg[íi]strate|participa|sorteo|gana[rs]?\b|oportunidad|descuento|promoci[óo]n|encuesta|beneficios/i.test(email.subject)) return null
+  return (
+    parseSavingsPlan(lines, bank) ??
+    parseSavingsDebit(lines, bank, email.receivedAt) ??
+    parseTransferReceipt(lines, bank, email.receivedAt) ??
+    (bank === 'Banco Bolivariano' ? parseBolivarianoTransfer(lines, email.subject, bank, email.receivedAt) : null) ??
+    parseCardNotice(lines, email.subject, bank, email.receivedAt)
+  )
 }
 
 /** Búsqueda de Gmail que trae los correos que sabemos leer. */
@@ -399,6 +538,8 @@ const WANT_RE = /airbnb|netflix|spotify|disney|hbo|max\b|prime video|amazon|appl
 
 /** Categoría sugerida por el nombre del comercio. */
 export function suggestCategory(detail: MovementDetail): Category {
+  if (detail.type === 'ahorro') return 'deuda_ahorro'
+  if (detail.type === 'retiro') return 'necesidad'
   const who = `${detail.counterparty ?? ''} ${detail.note ?? ''}`
   if (WANT_RE.test(who)) return 'gusto'
   if (NEED_RE.test(who)) return 'necesidad'
@@ -410,6 +551,8 @@ export function suggestConcept(m: BankMovement): string {
   const d = m.detail
   let c: string
   if (d.type === 'compra') c = d.counterparty ? cleanMerchant(d.counterparty) : 'Compra con tarjeta'
+  else if (d.type === 'retiro') c = 'Retiro de efectivo'
+  else if (d.type === 'ahorro') c = `Ahorro ${d.counterparty ?? ''}`.trim()
   else if (d.type === 'transferencia') {
     const name = d.counterparty?.split(' ').slice(0, 3).join(' ')
     c = m.direction === 'in' ? `Transferencia de ${name ?? 'otra cuenta'}` : `Transferencia a ${name ?? 'otra cuenta'}`
