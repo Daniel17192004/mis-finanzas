@@ -12,6 +12,7 @@ import { validateAmount, validateDate, validateInteger, validateText } from '../
 import { CAT_STYLE } from '../components/catStyle'
 import { Sheet } from '../components/Sheet'
 import { Goals } from '../components/Goals'
+import { InvestAgentCard } from '../components/InvestAgent'
 import { Button, Card, Field, MoneyInput, PageHeader, ProgressBar, SectionTitle, Stat, TextInput } from '../components/ui'
 import { showToast, toastError } from '../components/toast'
 
@@ -450,6 +451,8 @@ export function Plan({ settings }: { settings: Settings }) {
         <SectionTitle subtitle="Viajes, carro, estudios: ahorra con un objetivo.">Metas de ahorro</SectionTitle>
         <Goals />
       </Card>
+
+      <InvestAgentCard settings={settings} />
 
     </div>
   )

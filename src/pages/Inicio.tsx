@@ -9,6 +9,7 @@ import { CATEGORIES, CATEGORY_LABEL } from '../lib/types'
 import { STRATEGY_LABEL } from '../lib/debts'
 import { Alerts } from '../components/Alerts'
 import { MonthPulse } from '../components/MonthPulse'
+import { SmartAlerts } from '../components/SmartAlerts'
 import { InstallBanner } from '../components/InstallGuide'
 import { AdvisorReport, ScoreRing } from '../components/Advisor'
 import { AdvisorChat } from '../components/AdvisorChat'
@@ -110,6 +111,10 @@ export function Inicio({
 
       {month === currentMonthKey() && s.netCents > 0 && (
         <MonthPulse expenses={data.expenses} month={month} availableCents={s.availableCents} netCents={s.netCents} />
+      )}
+
+      {month === currentMonthKey() && (
+        <SmartAlerts settings={settings} expenses={data.expenses} availableCents={s.availableCents} netCents={s.netCents} goTo={goTo} />
       )}
 
       {diagnosis && (
