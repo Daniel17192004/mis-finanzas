@@ -8,6 +8,7 @@ import { currentMonthKey, monthLabel, prevMonth, type MonthKey } from '../lib/mo
 import { CATEGORIES, CATEGORY_LABEL } from '../lib/types'
 import { STRATEGY_LABEL } from '../lib/debts'
 import { Alerts } from '../components/Alerts'
+import { InstallBanner } from '../components/InstallGuide'
 import { AdvisorReport, ScoreRing } from '../components/Advisor'
 import { AdvisorChat } from '../components/AdvisorChat'
 import { Sheet } from '../components/Sheet'
@@ -71,6 +72,7 @@ export function Inicio({
   return (
     <div className="space-y-4">
       <PageHeader subtitle={settings.profile?.name ? `${greeting()}, ${settings.profile.name}` : greeting()} title="Tu resumen" />
+      <InstallBanner compact />
       <MonthSwitcher month={month} onChange={onMonthChange} />
 
       <section className="hero-glow animate-rise relative overflow-hidden rounded-[28px] p-6 text-hero-ink shadow-xl ring-1 ring-black/5 dark:ring-white/5">

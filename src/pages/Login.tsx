@@ -3,6 +3,7 @@ import { supabase } from '../cloud/client'
 import { authErrorMessage, usernameToEmail, validatePassword, validateUsername } from '../lib/account'
 import { LogoMark } from '../components/icons'
 import { rememberPassword } from '../security/lock'
+import { InstallBanner } from '../components/InstallGuide'
 import { Button, Field, Segmented, TextInput } from '../components/ui'
 
 type Mode = 'entrar' | 'crear'
@@ -49,6 +50,9 @@ export function Login() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-5 pt-safe pb-[max(env(safe-area-inset-bottom),1.5rem)]">
       <div className="animate-rise">
+        <div className="mb-8">
+          <InstallBanner />
+        </div>
         <LogoMark width={60} height={60} className="rounded-2xl shadow-xl" />
         <h1 className="mt-6 text-[32px] leading-tight font-extrabold tracking-tight">Mis Finanzas</h1>
         <p className="mt-2 text-[15px] text-muted">Tu asesor financiero personal. Tus datos se guardan en tu cuenta y en tu teléfono.</p>
