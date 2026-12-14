@@ -79,7 +79,7 @@ function BackupSection() {
 
 export function Ajustes({ settings }: { settings: Settings }) {
   return (
-    <div className="space-y-4">
+    <div className="page">
       <PageHeader title="Ajustes" subtitle="Cuenta, seguridad y preferencias" />
 
       <AccountCard />

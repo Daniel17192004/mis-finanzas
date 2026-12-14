@@ -91,15 +91,15 @@ export function InstallBanner({ compact = false }: { compact?: boolean }) {
   const title = context === 'ios-otro' ? 'Ábrela en Safari' : 'Agrégala a tu pantalla de inicio'
   return (
     <>
-      <div className="flex items-center gap-3 rounded-3xl bg-accent-soft p-4 text-accent-ink ring-1 ring-accent/20">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent text-white dark:text-bg">
+      <div className={`flex items-center gap-3 rounded-2xl bg-accent-soft text-accent-ink ring-1 ring-accent/20 ${compact ? 'px-3 py-2.5' : 'p-4'}`}>
+        <span className={`flex shrink-0 items-center justify-center rounded-xl bg-accent text-white dark:text-bg ${compact ? 'h-8 w-8' : 'h-10 w-10'}`}>
           <PlusSquare />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-bold">{title}</p>
-          <p className="text-sm opacity-80">Se abre como una app, a pantalla completa.</p>
+          <p className={`font-bold ${compact ? 'text-sm leading-tight' : ''}`}>{compact ? (context === 'ios-otro' ? 'Ábrela en Safari' : 'Instálala en tu inicio') : title}</p>
+          {!compact && <p className="text-sm opacity-80">Se abre como una app, a pantalla completa.</p>}
         </div>
-        <button type="button" onClick={() => setOpen(true)} className="rounded-xl bg-accent px-3 py-2 text-sm font-bold text-white active:scale-95 dark:text-bg">
+        <button type="button" onClick={() => setOpen(true)} className="rounded-xl bg-accent px-3 py-1.5 text-sm font-bold text-white active:scale-95 dark:text-bg">
           Ver cómo
         </button>
         {compact && (

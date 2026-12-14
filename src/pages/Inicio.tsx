@@ -70,24 +70,26 @@ export function Inicio({
   const negative = s.availableCents < 0
 
   return (
-    <div className="space-y-4">
+    <div className="page">
       <PageHeader subtitle={settings.profile?.name ? `${greeting()}, ${settings.profile.name}` : greeting()} title="Tu resumen" />
-      <InstallBanner compact />
-      <MonthSwitcher month={month} onChange={onMonthChange} />
+      <div className="span-all space-y-3">
+        <InstallBanner compact />
+        <MonthSwitcher month={month} onChange={onMonthChange} />
+      </div>
 
-      <section className="hero-glow animate-rise relative overflow-hidden rounded-[28px] p-6 text-hero-ink shadow-xl ring-1 ring-black/5 dark:ring-white/5">
+      <section className="hero-glow animate-rise span-all relative overflow-hidden rounded-[26px] p-5 text-hero-ink shadow-xl ring-1 ring-black/5 dark:ring-white/5">
         <p className="text-sm font-semibold text-hero-muted">Disponible este mes</p>
-        <p className={`num mt-1 text-[44px] leading-none font-extrabold tracking-tight ${negative ? 'text-[#f2a093]' : ''}`}>
+        <p className={`num mt-1 text-[38px] leading-none font-extrabold lg:text-[44px] tracking-tight ${negative ? 'text-[#f2a093]' : ''}`}>
           {formatMoney(s.availableCents)}
         </p>
-        <div className="mt-6">
+        <div className="mt-4">
           <div className="mb-2 flex justify-between text-xs font-semibold text-hero-muted">
             <span className="num">{formatPercent(s.spentRatio)} gastado</span>
             <span className="num">{formatPercent(Math.max(0, 1 - s.spentRatio))} libre</span>
           </div>
           <ProgressBar ratio={s.spentRatio} colorClass="bg-[#a9ba6c]" over={s.spentRatio > 1} track="bg-white/12" />
         </div>
-        <div className="mt-6 grid grid-cols-2 gap-4 border-t border-white/10 pt-5">
+        <div className="mt-4 grid grid-cols-2 gap-4 border-t border-white/10 pt-4">
           <div>
             <p className="text-xs font-semibold text-hero-muted">Neto del mes</p>
             <p className="num mt-0.5 text-xl font-extrabold">{formatMoney(s.netCents)}</p>
@@ -99,7 +101,11 @@ export function Inicio({
         </div>
       </section>
 
-      <Alerts alerts={s.alerts} />
+      {s.alerts.length > 0 && (
+        <div className="span-all">
+          <Alerts alerts={s.alerts} />
+        </div>
+      )}
 
       {diagnosis && (
         <Card>

@@ -74,7 +74,7 @@ function Switch({ label, on, disabled, onClick }: { label: string; on: boolean; 
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full items-center justify-between gap-3 rounded-2xl bg-subtle px-4 py-3.5 text-left disabled:opacity-60"
+      className="flex w-full items-center justify-between gap-3 rounded-2xl bg-subtle px-4 py-3 text-left disabled:opacity-60"
     >
       <span className="font-semibold">{label}</span>
       <span className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors ${on ? 'bg-accent' : 'bg-line'}`}>

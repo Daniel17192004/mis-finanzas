@@ -5,7 +5,7 @@ import { ensureMonth, ensureMonthsUpToNow } from './db/recurring'
 import { useSettings } from './hooks/data'
 import { useApplyTheme } from './hooks/useTheme'
 import { currentMonthKey, type MonthKey } from './lib/months'
-import { BottomNav, type Tab } from './components/BottomNav'
+import { BottomNav, SideNav, type Tab } from './components/BottomNav'
 import { Sheet } from './components/Sheet'
 import { ExpenseForm } from './components/ExpenseForm'
 import { Toaster } from './components/Toaster'
@@ -172,25 +172,28 @@ export default function App() {
   return (
     <>
       <Toaster />
-      <main className="mx-auto max-w-lg px-4 pt-safe pb-36">
+      <main className="mx-auto max-w-lg px-4 pt-safe pb-32 lg:ml-60 lg:max-w-none lg:px-10 lg:pt-8 lg:pb-12 xl:px-14">
+        <div className="lg:mx-auto lg:max-w-5xl">
         {tab === 'inicio' && <Inicio settings={settings} month={month} onMonthChange={setMonth} goTo={goTo} />}
         {tab === 'gastos' && <Gastos settings={settings} month={month} onMonthChange={setMonth} />}
         {tab === 'deudas' && <Deudas settings={settings} />}
         {tab === 'plan' && <Plan settings={settings} />}
         {tab === 'ajustes' && <Ajustes settings={settings} />}
+        </div>
       </main>
 
       <button
         type="button"
         onClick={() => setAdding(true)}
         aria-label="Registrar gasto"
-        className="fixed right-5 z-40 flex h-16 w-16 items-center justify-center rounded-[22px] bg-accent text-white shadow-xl shadow-[#56652a]/35 transition active:scale-95 dark:text-bg"
-        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 76px)' }}
+        className="fixed right-5 z-40 flex h-14 w-14 items-center justify-center rounded-[20px] lg:hidden bg-accent text-white shadow-xl shadow-[#56652a]/35 transition active:scale-95 dark:text-bg"
+        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 70px)' }}
       >
-        <PlusIcon width={30} height={30} />
+        <PlusIcon width={28} height={28} />
       </button>
 
       <BottomNav tab={tab} onChange={goTo} />
+      <SideNav tab={tab} onChange={goTo} onAdd={() => setAdding(true)} />
 
       {adding && (
         <Sheet title="Nuevo gasto" onClose={closeAdd}>

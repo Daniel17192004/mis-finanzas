@@ -56,7 +56,7 @@ export function ScoreHeader({ d }: { d: Diagnosis }) {
 export function StepItem({ step, n }: { step: AdvisorStep; n: number }) {
   const p = PRIORITY_STYLE[step.priority]
   return (
-    <li className="flex gap-3.5 py-3.5">
+    <li className="flex gap-3 py-3">
       <span className="num flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-extrabold text-on-primary">{n}</span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">

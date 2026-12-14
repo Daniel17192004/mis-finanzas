@@ -17,10 +17,10 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center lg:p-6" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <button type="button" aria-label="Cerrar" className="animate-fade absolute inset-0 bg-[#0c0c0b]/55 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="animate-sheet relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[28px] bg-surface shadow-2xl ring-1 ring-line">
-        <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-line" />
+      <div className="animate-sheet relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[28px] bg-surface lg:max-h-[85dvh] lg:rounded-[28px] shadow-2xl ring-1 ring-line">
+        <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-line lg:hidden" />
         <div className="flex items-center justify-between px-6 pt-3 pb-1">
           <h2 id={titleId} className="text-xl font-extrabold tracking-tight">
             {title}

@@ -267,12 +267,12 @@ export function Deudas({ settings }: { settings: Settings }) {
   const sorted = [...debts].sort((a, b) => (a.balanceCents > 0 ? 0 : 1) - (b.balanceCents > 0 ? 0 : 1) || b.annualRatePct - a.annualRatePct)
 
   return (
-    <div className="space-y-4">
+    <div className="page">
       <PageHeader title="Deudas" subtitle="Tu plan para quedar libre" action={<Button onClick={() => setSheet({ type: 'new' })}>+ Deuda</Button>} />
 
-      <section className="hero-glow rounded-[28px] p-6 text-hero-ink shadow-xl">
+      <section className="hero-glow span-all rounded-[26px] p-5 text-hero-ink shadow-xl">
         <p className="text-sm font-semibold text-hero-muted">Total que debes</p>
-        <p className="num mt-1 text-[40px] leading-none font-extrabold tracking-tight">{formatMoney(total)}</p>
+        <p className="num mt-1 text-[36px] leading-none font-extrabold tracking-tight">{formatMoney(total)}</p>
         {active.length > 0 ? (
           <p className="num mt-3 text-sm text-hero-muted">
             {active.length} {active.length === 1 ? 'deuda activa' : 'deudas activas'} · cuotas mínimas {formatMoney(minTotal)} al mes

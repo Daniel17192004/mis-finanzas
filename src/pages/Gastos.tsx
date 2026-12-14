@@ -34,7 +34,7 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
   const fixedTotal = active.reduce((a, r) => a + r.amountCents, 0)
 
   return (
-    <div className="space-y-4">
+    <div className="page page-single">
       <PageHeader title="Gastos" subtitle="Todo lo que sale de tu bolsillo" />
       <MonthSwitcher month={month} onChange={onMonthChange} />
 

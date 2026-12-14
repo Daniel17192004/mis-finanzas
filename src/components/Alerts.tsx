@@ -25,7 +25,7 @@ export function Alerts({ alerts }: { alerts: BudgetAlert[] }) {
           <li
             key={i}
             role={a.level === 'danger' ? 'alert' : undefined}
-            className={`animate-rise flex items-start gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold ${STYLE[a.level]}`}
+            className={`animate-rise flex items-start gap-3 rounded-2xl px-4 py-3 text-sm font-semibold ${STYLE[a.level]}`}
           >
             <Icon width={20} height={20} className="mt-px shrink-0" />
             <span>{a.message}</span>

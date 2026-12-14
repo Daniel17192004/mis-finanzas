@@ -2,7 +2,7 @@ import type { ReactNode, ButtonHTMLAttributes, InputHTMLAttributes } from 'react
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-3xl bg-surface p-5 shadow-[0_1px_2px_rgba(20,20,18,0.04),0_8px_24px_-12px_rgba(20,20,18,0.08)] ring-1 ring-line ${className}`}>
+    <section className={`rounded-3xl bg-surface p-4 shadow-[0_1px_2px_rgba(20,20,18,0.04),0_8px_24px_-12px_rgba(20,20,18,0.08)] ring-1 ring-line ${className}`}>
       {children}
     </section>
   )
@@ -10,9 +10,9 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 
 export function SectionTitle({ children, action, subtitle }: { children: ReactNode; action?: ReactNode; subtitle?: ReactNode }) {
   return (
-    <div className="mb-4 flex items-start justify-between gap-3">
+    <div className="mb-3 flex items-start justify-between gap-3">
       <div>
-        <h2 className="text-[17px] font-bold tracking-tight text-ink">{children}</h2>
+        <h2 className="text-base font-bold tracking-tight text-ink">{children}</h2>
         {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
       </div>
       {action}
@@ -23,10 +23,10 @@ export function SectionTitle({ children, action, subtitle }: { children: ReactNo
 /** Encabezado grande de cada pestaña. */
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: ReactNode; action?: ReactNode }) {
   return (
-    <header className="flex items-end justify-between gap-3 pt-3 pb-1">
+    <header className="flex items-end justify-between gap-3 pt-2 lg:pt-0">
       <div>
         {subtitle && <p className="text-sm font-medium text-muted">{subtitle}</p>}
-        <h1 className="text-[30px] leading-tight font-extrabold tracking-tight text-ink">{title}</h1>
+        <h1 className="text-[26px] leading-tight font-extrabold lg:text-[30px] tracking-tight text-ink">{title}</h1>
       </div>
       {action}
     </header>
@@ -51,7 +51,7 @@ export function Button({
     <button
       type="button"
       {...props}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 py-3 text-[15px] font-bold tracking-tight transition active:scale-[0.98] disabled:opacity-40 ${BTN[variant]} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-[15px] font-bold tracking-tight transition active:scale-[0.98] disabled:opacity-40 ${BTN[variant]} ${className}`}
     />
   )
 }
@@ -92,7 +92,7 @@ export function TextInput({ invalid, className = '', ...props }: InputHTMLAttrib
     <input
       {...props}
       aria-invalid={invalid || undefined}
-      className={`block w-full rounded-2xl border bg-surface px-4 py-3 text-base text-ink transition outline-none placeholder:text-faint focus:border-accent focus:ring-4 focus:ring-accent/15 ${
+      className={`block w-full rounded-2xl border bg-surface px-4 py-2.5 text-base text-ink transition outline-none placeholder:text-faint focus:border-accent focus:ring-4 focus:ring-accent/15 ${
         invalid ? 'border-danger ring-4 ring-danger/10' : 'border-line'
       } ${className}`}
     />
@@ -158,7 +158,7 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(o.value)}
-            className={`min-h-12 rounded-2xl px-2 py-2 text-sm font-bold ring-1 transition active:scale-[0.98] ${
+            className={`min-h-11 rounded-2xl px-2 py-2 text-sm font-bold ring-1 transition active:scale-[0.98] ${
               active ? (o.activeClass ?? 'bg-primary text-on-primary ring-primary') : 'bg-surface text-ink-2 ring-line'
             }`}
           >
@@ -207,8 +207,8 @@ export function ListRow({
   onClick?: () => void
 }) {
   return (
-    <button type="button" onClick={onClick} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition active:bg-subtle">
-      <span className={`h-10 w-1 shrink-0 rounded-full ${barClass}`} aria-hidden />
+    <button type="button" onClick={onClick} className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition hover:bg-subtle/60 active:bg-subtle">
+      <span className={`h-9 w-1 shrink-0 rounded-full ${barClass}`} aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold text-ink">{title}</span>
         {subtitle && <span className="block truncate text-xs text-muted">{subtitle}</span>}

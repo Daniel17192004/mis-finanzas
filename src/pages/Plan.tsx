@@ -410,7 +410,7 @@ export function Plan({ settings }: { settings: Settings }) {
   }, [month, settings.income])
 
   return (
-    <div className="space-y-4">
+    <div className="page">
       <PageHeader title="Mi plan" subtitle="Ingresos, presupuesto y metas" />
 
       <Card>
