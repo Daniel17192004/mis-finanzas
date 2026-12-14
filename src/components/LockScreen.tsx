@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { cloudEnabled, supabase } from '../cloud/client'
 import { biometricErrorMessage } from '../lib/applock'
-import { verifyBiometric } from '../security/biometric'
-import { checkLocalPassword, getLockConfig, rememberPassword, unlockApp } from '../security/lock'
+import { biometricAvailable, enrollBiometric, verifyBiometric } from '../security/biometric'
+import { checkLocalPassword, getLockConfig, rememberPassword, setLockConfig, unlockApp } from '../security/lock'
 import { signOutAndClear } from '../cloud/sync'
 import { emailToUsername } from '../lib/account'
 import { LogoMark } from './icons'
@@ -10,7 +10,7 @@ import { Button, Field, LinkButton, TextInput } from './ui'
 
 function FaceIdIcon() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
       <path d="M3 8V6a3 3 0 0 1 3-3h2M16 3h2a3 3 0 0 1 3 3v2M21 16v2a3 3 0 0 1-3 3h-2M8 21H6a3 3 0 0 1-3-3v-2" />
       <path d="M9 9v1M15 9v1M12 9v4h-1M9.5 16a3.5 3.5 0 0 0 5 0" />
     </svg>
@@ -22,18 +22,37 @@ export function LockScreen() {
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const hasFaceId = getLockConfig() !== null
-  const [usePassword, setUsePassword] = useState(!hasFaceId)
+  const [faceAvailable, setFaceAvailable] = useState<boolean | null>(hasFaceId ? true : null)
+  const [usePassword, setUsePassword] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const tried = useRef(false)
 
+  useEffect(() => {
+    if (hasFaceId) return
+    biometricAvailable().then(
+      (v) => {
+        setFaceAvailable(v)
+        if (!v) setUsePassword(true)
+      },
+      () => {
+        setFaceAvailable(false)
+        setUsePassword(true)
+      },
+    )
+  }, [hasFaceId])
+
   async function tryFaceId() {
-    const cfg = getLockConfig()
-    if (!cfg) return unlockApp()
     setBusy(true)
     setError(undefined)
     try {
-      await verifyBiometric(cfg.credId)
+      const cfg = getLockConfig()
+      if (cfg) await verifyBiometric(cfg.credId)
+      else {
+        // Primera vez: activa Face ID en este teléfono (el iPhone lee tu cara para confirmarlo).
+        const credId = await enrollBiometric(username || 'Mis Finanzas')
+        setLockConfig({ credId })
+      }
       unlockApp()
     } catch (err) {
       setError(biometricErrorMessage(err))
@@ -90,18 +109,18 @@ export function LockScreen() {
       <h1 className="mt-6 text-[26px] font-extrabold tracking-tight">Mis Finanzas está bloqueada</h1>
       <p className="mt-2 text-[15px] text-muted">
         {username ? <>Hola, <b className="text-ink">{username}</b>. </> : null}
-        {hasFaceId ? 'Usa Face ID para ver tus datos.' : 'Escribe tu contraseña para ver tus datos.'}
+        {usePassword ? 'Escribe tu contraseña para ver tus datos.' : 'Usa Face ID para ver tus datos.'}
       </p>
 
-      {!usePassword ? (
+      {faceAvailable === null ? null : !usePassword ? (
         <>
-          <Button variant="accent" className="mt-8 w-full" onClick={tryFaceId} disabled={busy}>
+          <Button variant="accent" className="mt-8 min-h-14 w-full text-lg" onClick={tryFaceId} disabled={busy}>
             <FaceIdIcon />
-            {busy ? 'Verificando…' : 'Desbloquear con Face ID'}
+            {busy ? 'Leyendo tu cara…' : 'Face ID'}
           </Button>
           {cloudEnabled && (
             <LinkButton className="mt-5" onClick={() => setUsePassword(true)}>
-              Usar mi contraseña
+              Usar contraseña
             </LinkButton>
           )}
         </>
@@ -113,12 +132,11 @@ export function LockScreen() {
           <Button type="submit" className="w-full" disabled={busy}>
             {busy ? 'Verificando…' : 'Desbloquear'}
           </Button>
-          {hasFaceId && (
+          {faceAvailable && (
             <LinkButton className="w-full" onClick={() => setUsePassword(false)}>
               Volver a Face ID
             </LinkButton>
           )}
-          {!hasFaceId && <p className="text-center text-xs text-faint">Activa Face ID en Ajustes → Seguridad para entrar más rápido.</p>}
         </form>
       )}
       {cloudEnabled && (
