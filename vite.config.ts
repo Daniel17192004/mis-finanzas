@@ -5,6 +5,8 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  // Rutas relativas: funciona en la raíz de un dominio o en una subcarpeta (GitHub Pages).
+  base: './',
   plugins: [
     react(),
     tailwindcss(),
@@ -16,8 +18,8 @@ export default defineConfig({
         short_name: 'Finanzas',
         description: 'Tu presupuesto, gastos y plan para salir de deudas. Todo se guarda en tu teléfono.',
         lang: 'es-EC',
-        start_url: '/',
-        scope: '/',
+        start_url: './',
+        scope: './',
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#0f172a',
@@ -30,7 +32,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
-        navigateFallback: '/index.html',
+        navigateFallback: 'index.html',
       },
     }),
   ],
