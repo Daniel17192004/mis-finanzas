@@ -19,15 +19,26 @@ function BackupSection() {
   async function exportJson() {
     try {
       const data = await exportBackup(db)
-      downloadFile(`mis-finanzas-respaldo-${stamp}.json`, JSON.stringify(data, null, 2), 'application/json')
+      downloadFile(`olivo-respaldo-${stamp}.json`, JSON.stringify(data, null, 2), 'application/json')
       showToast('Respaldo descargado')
+    } catch (err) {
+      toastError(err)
+    }
+  }
+  async function exportExcel() {
+    try {
+      showToast('Preparando tu Excel…')
+      const { buildExcelFile } = await import('../export/collect')
+      const bytes = await buildExcelFile(db)
+      downloadFile(`olivo-reporte-${stamp}.xlsx`, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      showToast('Excel descargado')
     } catch (err) {
       toastError(err)
     }
   }
   async function exportCsv() {
     try {
-      downloadFile(`mis-finanzas-gastos-${stamp}.csv`, await exportExpensesCsv(db), 'text/csv;charset=utf-8')
+      downloadFile(`olivo-gastos-${stamp}.csv`, await exportExpensesCsv(db), 'text/csv;charset=utf-8')
       showToast('CSV descargado')
     } catch (err) {
       toastError(err)
@@ -61,7 +72,11 @@ function BackupSection() {
           ? 'Tus datos ya se guardan en tu cuenta. Si quieres una copia extra (por ejemplo, en iCloud Drive), descárgala aquí.'
           : 'Tus datos viven solo en este teléfono. Descarga un respaldo de vez en cuando (por ejemplo, a iCloud Drive) por si cambias de equipo o borras Safari.'}
       </p>
-      <Button className="w-full" onClick={exportJson}>
+      <Button className="w-full" onClick={exportExcel}>
+        Descargar todo en Excel
+      </Button>
+      <p className="px-1 pb-1 text-xs text-muted">Reporte completo con resumen, gastos, ingresos, deudas, fondo y tu plan, con fórmulas.</p>
+      <Button variant="secondary" className="w-full" onClick={exportJson}>
         Descargar respaldo (JSON)
       </Button>
       <Button variant="secondary" className="w-full" onClick={() => fileRef.current?.click()}>

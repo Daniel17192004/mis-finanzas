@@ -45,6 +45,7 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'charts', test: /node_modules[\\/](recharts|d3-|victory-vendor|@reduxjs|immer|reselect|react-redux|decimal\.js|es-toolkit)/ },
+            { name: 'exceljs', test: /node_modules[\\/]exceljs/ },
             { name: 'vendor', test: /node_modules/ },
           ],
         },
