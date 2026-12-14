@@ -1,7 +1,7 @@
 import type { BudgetRule, Category } from '../lib/types'
 import { applyPayment } from '../lib/debts'
 import { dateInMonth, monthOfISO } from '../lib/months'
-import type { Debt, Expense, ExpenseKind, FinanzasDB, IncomeTemplate, MovementDetail, Profile, RecurringExpense, Settings } from './schema'
+import type { Debt, Expense, ExpenseKind, FinanzasDB, Goal, IncomeTemplate, MovementDetail, Profile, RecurringExpense, Settings } from './schema'
 
 export class UserError extends Error {}
 
@@ -66,8 +66,8 @@ export async function updateExpense(database: FinanzasDB, id: number, input: Exp
   await database.transaction('rw', database.expenses, async () => {
     const current = await database.expenses.get(id)
     if (!current) throw new UserError('Ese gasto ya no existe.')
-    if (current.debtPaymentId !== undefined || current.fundMovementId !== undefined) {
-      throw new UserError('Este gasto viene de un pago de deuda o de un aporte al fondo. Edítalo desde su sección.')
+    if (current.debtPaymentId !== undefined || current.fundMovementId !== undefined || current.goalId !== undefined) {
+      throw new UserError('Este gasto viene de un pago de deuda o de un aporte de ahorro. Edítalo desde su sección.')
     }
     await database.expenses.update(id, {
       concept: input.concept,
@@ -86,6 +86,16 @@ export async function deleteExpense(database: FinanzasDB, id: number): Promise<v
   if (!e) return
   if (e.debtPaymentId !== undefined) return deleteDebtPayment(database, e.debtPaymentId)
   if (e.fundMovementId !== undefined) return deleteFundMovement(database, e.fundMovementId)
+  if (e.goalId !== undefined) {
+    // Quitar el aporte también baja lo ahorrado en la meta.
+    const goalId = e.goalId
+    await database.transaction('rw', database.goals, database.expenses, async () => {
+      const g = await database.goals.get(goalId)
+      if (g) await database.goals.update(goalId, { savedCents: Math.max(0, g.savedCents - e.amountCents) })
+      await database.expenses.delete(id)
+    })
+    return
+  }
   await database.expenses.delete(id)
 }
 
@@ -290,6 +300,61 @@ export async function deleteFundMovement(database: FinanzasDB, id: number): Prom
 }
 
 export type { Expense }
+
+// ---------- Metas de ahorro ----------
+
+export interface GoalInput {
+  name: string
+  targetCents: number
+  deadline?: string
+}
+
+export async function addGoal(database: FinanzasDB, input: GoalInput): Promise<number> {
+  if (input.targetCents <= 0) throw new UserError('La meta debe ser mayor a $0.')
+  return must(await database.goals.add({ ...input, savedCents: 0, createdAt: Date.now() }))
+}
+
+export async function updateGoal(database: FinanzasDB, id: number, input: GoalInput): Promise<void> {
+  if (input.targetCents <= 0) throw new UserError('La meta debe ser mayor a $0.')
+  const n = await database.goals.update(id, { name: input.name, targetCents: input.targetCents, deadline: input.deadline })
+  if (!n && !(await database.goals.get(id))) throw new UserError('Esa meta ya no existe.')
+}
+
+/** Borra la meta. Los aportes ya hechos se quedan en el historial de gastos, pero sin enlace a la meta. */
+export async function deleteGoal(database: FinanzasDB, id: number): Promise<void> {
+  await database.transaction('rw', database.goals, database.expenses, async () => {
+    await database.expenses.where('goalId').equals(id).modify((e) => {
+      delete e.goalId
+    })
+    await database.goals.delete(id)
+  })
+}
+
+/**
+ * Aporte (positivo) o retiro (negativo) de una meta.
+ * Los aportes se registran como gasto en "Deudas y ahorro"; los retiros solo bajan lo ahorrado.
+ */
+export async function moveGoalMoney(database: FinanzasDB, goalId: number, amountCents: number, date: string): Promise<void> {
+  await database.transaction('rw', database.goals, database.expenses, async () => {
+    const g: Goal | undefined = await database.goals.get(goalId)
+    if (!g) throw new UserError('Esa meta ya no existe.')
+    if (amountCents === 0) throw new UserError('El monto debe ser mayor a $0.')
+    if (amountCents < 0 && -amountCents > g.savedCents) throw new UserError('No puedes retirar más de lo que tienes ahorrado en esta meta.')
+    if (amountCents > 0) {
+      await database.expenses.add({
+        month: monthOfISO(date),
+        date,
+        concept: `Ahorro: ${g.name}`.slice(0, 60),
+        amountCents,
+        category: 'deuda_ahorro',
+        kind: 'variable',
+        goalId,
+        createdAt: Date.now(),
+      })
+    }
+    await database.goals.update(goalId, { savedCents: g.savedCents + amountCents })
+  })
+}
 
 // ---------- Cuestionario de bienvenida ----------
 

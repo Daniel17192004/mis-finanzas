@@ -83,6 +83,8 @@ export interface Expense {
   recurringId?: number
   debtPaymentId?: number
   fundMovementId?: number
+  /** Aporte a una meta de ahorro. */
+  goalId?: number
   createdAt: number
   /** Detalle del banco (tipo, a quién, dónde, hora…) si vino de un correo. */
   detail?: MovementDetail
@@ -123,6 +125,17 @@ export interface InitializedMonth {
   month: string
 }
 
+/** Meta de ahorro (viaje, carro, estudios…). */
+export interface Goal {
+  id?: number
+  name: string
+  targetCents: number
+  savedCents: number
+  /** Mes en que la quieres tener (opcional), "AAAA-MM". */
+  deadline?: string
+  createdAt: number
+}
+
 /** Correos de Gmail ya revisados (importados u omitidos), para no proponerlos de nuevo. */
 export interface ImportedEmail {
   id: string
@@ -140,6 +153,7 @@ export class FinanzasDB extends Dexie {
   fundMovements!: EntityTable<FundMovement, 'id'>
   initializedMonths!: EntityTable<InitializedMonth, 'month'>
   importedEmails!: EntityTable<ImportedEmail, 'id'>
+  goals!: EntityTable<Goal, 'id'>
 
   constructor(name = 'mis-finanzas') {
     super(name)
@@ -155,6 +169,7 @@ export class FinanzasDB extends Dexie {
       initializedMonths: 'month',
     })
     this.version(2).stores({ importedEmails: 'id' })
+    this.version(3).stores({ goals: '++id', expenses: '++id, month, date, recurringId, debtPaymentId, fundMovementId, goalId' })
   }
 }
 
@@ -169,6 +184,7 @@ export const TABLE_NAMES = [
   'fundMovements',
   'initializedMonths',
   'importedEmails',
+  'goals',
 ] as const
 
 export type TableName = (typeof TABLE_NAMES)[number]

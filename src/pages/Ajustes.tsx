@@ -165,6 +165,12 @@ export function Ajustes({ settings }: { settings: Settings }) {
         <BackupSection />
       </Card>
 
+      <p className="text-center text-xs">
+        <a href="./privacidad.html" target="_blank" rel="noopener" className="font-semibold text-accent">
+          Privacidad y términos de uso
+        </a>
+      </p>
+
       <p className="px-2 pb-4 text-center text-xs text-faint">
         Olivo · {cloudEnabled ? 'Tus datos se guardan en tu cuenta y funcionan sin internet.' : 'Sin cuentas ni servidores: nada sale de tu teléfono.'}
       </p>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { consumeGmailOpenFlag } from '../cloud/gmail'
 import { GmailImport } from '../components/GmailImport'
 import { detailSummary } from '../lib/bankEmails'
+import { matchesSearch } from '../lib/insights'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Expense, type RecurringExpense, type Settings } from '../db/schema'
 import { useMonthData } from '../hooks/data'
@@ -24,13 +25,16 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
   const data = useMonthData(month, settings)
   const recurring = useLiveQuery(() => db.recurring.toArray(), [])
   const [filter, setFilter] = useState<Filter>('todas')
+  const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<Expense | null>(null)
   const [recEditing, setRecEditing] = useState<RecurringExpense | 'new' | null>(null)
   // Al volver de dar permiso en Google, la importación se abre sola.
   const [importing, setImporting] = useState(consumeGmailOpenFlag)
 
   if (!data) return null
-  const list = filter === 'todas' ? data.expenses : data.expenses.filter((e) => e.category === filter)
+  const searchText = (e: Expense) =>
+    [e.concept, e.detail?.counterparty, e.detail?.place, e.detail?.note, e.detail?.bank, CATEGORY_SINGULAR[e.category]].filter(Boolean).join(' ')
+  const list = data.expenses.filter((e) => (filter === 'todas' || e.category === filter) && matchesSearch(searchText(e), query))
   const total = list.reduce((a, e) => a + e.amountCents, 0)
   const groups = new Map<string, Expense[]>()
   for (const e of list) groups.set(e.date, [...(groups.get(e.date) ?? []), e])
@@ -59,7 +63,7 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
 
       <Card className="flex items-end justify-between">
         <div>
-          <p className="text-sm font-semibold text-muted">{filter === 'todas' ? 'Total del mes' : CATEGORY_LABEL[filter]}</p>
+          <p className="text-sm font-semibold text-muted">{query.trim() ? 'Resultados' : filter === 'todas' ? 'Total del mes' : CATEGORY_LABEL[filter]}</p>
           <p className="num mt-0.5 text-[34px] leading-none font-extrabold tracking-tight">{formatMoney(total)}</p>
         </div>
         <p className="rounded-full bg-subtle px-3 py-1 text-sm font-bold text-ink-2">
@@ -88,8 +92,24 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
         })}
       </div>
 
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Buscar: Supermaxi, Airbnb, Guayaquil…"
+        aria-label="Buscar gastos"
+        enterKeyHint="search"
+        className="card block w-full rounded-full bg-surface px-4 py-2 text-ink outline-none placeholder:text-faint focus:ring-4 focus:ring-accent/15"
+      />
+
       {list.length === 0 ? (
-        <EmptyState title="No hay gastos aquí" icon={<WalletIcon width={24} height={24} />}>Toca el botón + para registrar uno.</EmptyState>
+        query.trim() ? (
+          <EmptyState title="Sin resultados" icon={<WalletIcon width={24} height={24} />}>
+            No hay gastos con “{query.trim()}” en este mes.
+          </EmptyState>
+        ) : (
+          <EmptyState title="No hay gastos aquí" icon={<WalletIcon width={24} height={24} />}>Toca el botón + para registrar uno.</EmptyState>
+        )
       ) : (
         <div className="space-y-4">
           {[...groups.entries()].map(([date, items]) => (

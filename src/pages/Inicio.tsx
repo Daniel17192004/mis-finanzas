@@ -8,6 +8,7 @@ import { currentMonthKey, monthLabel, prevMonth, type MonthKey } from '../lib/mo
 import { CATEGORIES, CATEGORY_LABEL } from '../lib/types'
 import { STRATEGY_LABEL } from '../lib/debts'
 import { Alerts } from '../components/Alerts'
+import { MonthPulse } from '../components/MonthPulse'
 import { InstallBanner } from '../components/InstallGuide'
 import { AdvisorReport, ScoreRing } from '../components/Advisor'
 import { AdvisorChat } from '../components/AdvisorChat'
@@ -105,6 +106,10 @@ export function Inicio({
         <div className="span-all">
           <Alerts alerts={s.alerts} />
         </div>
+      )}
+
+      {month === currentMonthKey() && s.netCents > 0 && (
+        <MonthPulse expenses={data.expenses} month={month} availableCents={s.availableCents} netCents={s.netCents} />
       )}
 
       {diagnosis && (

@@ -121,6 +121,11 @@ export function Login() {
         <p className="mt-6 text-center text-xs text-faint">
           {mode === 'entrar' ? 'Si olvidas tu contraseña, pídele al administrador que la restablezca.' : 'Guarda bien tu contraseña: no se puede recuperar por correo.'}
         </p>
+        <p className="mt-3 text-center text-xs">
+          <a href="./privacidad.html" target="_blank" rel="noopener" className="font-semibold text-accent">
+            {mode === 'crear' ? 'Al crear tu cuenta aceptas la privacidad y los términos de uso' : 'Privacidad y términos de uso'}
+          </a>
+        </p>
       </div>
     </main>
   )

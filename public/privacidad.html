@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Privacidad y términos · Olivo</title>
+<meta name="description" content="Política de privacidad y términos de uso de Olivo, tu app de finanzas personales." />
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<style>
+  :root { --bg:#f6f5f1; --surface:#fff; --ink:#151513; --muted:#74726a; --line:#e5e2d9; --accent:#56652a; --wine:#7a1f2e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0c0c0b; --surface:#161614; --ink:#f3f1ea; --muted:#9b988e; --line:#2b2a26; --accent:#a9ba6c; --wine:#c95e70; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing:antialiased; }
+  main { max-width: 46rem; margin: 0 auto; padding: max(env(safe-area-inset-top), 24px) 20px 48px; }
+  header { display:flex; align-items:center; gap:12px; margin-bottom: 8px; }
+  header img { width:40px; height:40px; border-radius:12px; }
+  header a { margin-left:auto; color:var(--accent); font-weight:700; text-decoration:none; font-size:14px; }
+  h1 { font-size: 28px; line-height:1.2; letter-spacing:-0.02em; margin: 24px 0 4px; }
+  .date { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
+  section { background: var(--surface); border-radius: 20px; padding: 18px 20px; box-shadow: 0 0 0 1px var(--line); margin: 12px 0; }
+  h2 { font-size: 17px; margin: 0 0 6px; letter-spacing:-0.01em; }
+  p, li { color: var(--ink); margin: 6px 0; }
+  ul { padding-left: 20px; margin: 6px 0; }
+  .muted { color: var(--muted); font-size: 14px; }
+  strong { color: var(--ink); }
+  .tag { display:inline-block; font-size:11px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="favicon.svg" alt="" />
+    <strong>Olivo</strong>
+    <a href="./">Abrir la app →</a>
+  </header>
+
+  <h1>Privacidad y términos de uso</h1>
+  <p class="date">Última actualización: 14 de diciembre de 2026</p>
+
+  <section>
+    <span class="tag">En resumen</span>
+    <ul>
+      <li>Tus datos son tuyos. <strong>No los vendemos ni los compartimos</strong> con nadie.</li>
+      <li>No mostramos publicidad ni usamos tus datos para anuncios.</li>
+      <li>Si conectas Gmail, los correos <strong>se leen solo en tu teléfono</strong>, nunca pasan por nuestros servidores.</li>
+      <li>Puedes descargar tus datos y <strong>borrar tu cuenta</strong> cuando quieras, desde Ajustes.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>1. Qué datos guarda Olivo</h2>
+    <ul>
+      <li><strong>Tu cuenta:</strong> un nombre de usuario y tu contraseña (la contraseña se guarda cifrada; nadie puede verla).</li>
+      <li><strong>Tus finanzas:</strong> lo que tú registras: ingresos, gastos, deudas, metas de ahorro, presupuesto y las respuestas del cuestionario.</li>
+      <li><strong>Detalles de movimientos importados:</strong> si importas avisos del banco, se guarda lo necesario para cada movimiento (monto, fecha, comercio o persona, lugar, banco y últimos dígitos de la cuenta o tarjeta).</li>
+    </ul>
+    <p>Olivo no pide tu correo real, tu cédula, tus claves del banco ni datos de tus tarjetas completas.</p>
+  </section>
+
+  <section>
+    <h2>2. Dónde se guardan</h2>
+    <p>Tus datos se guardan en tu teléfono para que la app funcione sin internet, y una copia en tu cuenta en <strong>Supabase</strong> (nuestro proveedor de base de datos) para que no los pierdas y puedas usarlos en otro equipo. Cada cuenta solo puede leer y cambiar sus propios datos.</p>
+  </section>
+
+  <section>
+    <h2>3. Gmail (opcional)</h2>
+    <p>Si decides conectar Gmail, Olivo pide a Google un permiso <strong>solo de lectura</strong> (<code>gmail.readonly</code>) para buscar los avisos de tu banco (compras, transferencias, rol de pagos y ahorro).</p>
+    <ul>
+      <li>El permiso dura como máximo 1 hora y se guarda solo en tu teléfono.</li>
+      <li>Los correos se leen y se interpretan <strong>dentro de tu teléfono</strong>. No se envían a nuestros servidores ni a terceros.</li>
+      <li>Olivo solo guarda los movimientos que tú revisas y apruebas, y una marca de qué correos ya revisaste para no repetirlos.</li>
+      <li>Olivo no envía, borra ni modifica correos.</li>
+      <li>Puedes quitar el permiso cuando quieras en <em>myaccount.google.com → Seguridad → Apps de terceros</em>.</li>
+    </ul>
+    <p class="muted">El uso que hace Olivo de la información recibida de las API de Google cumple la Política de datos de usuario de los servicios de API de Google, incluidos los requisitos de uso limitado (Limited Use).</p>
+  </section>
+
+  <section>
+    <h2>4. Para qué se usan tus datos</h2>
+    <p>Solo para que la app funcione: mostrarte tu presupuesto, tus gastos, tu plan de deudas, tus metas y los consejos del asesor. Los consejos se calculan con reglas dentro de la app; no se envían tus datos a servicios de inteligencia artificial.</p>
+  </section>
+
+  <section>
+    <h2>5. Tus derechos</h2>
+    <p>De acuerdo con la Ley Orgánica de Protección de Datos Personales del Ecuador, puedes:</p>
+    <ul>
+      <li><strong>Acceder y llevarte tus datos:</strong> Ajustes → Respaldo y exportar (JSON, CSV o Excel).</li>
+      <li><strong>Corregirlos:</strong> editando cualquier registro en la app.</li>
+      <li><strong>Eliminarlos:</strong> Ajustes → Tu cuenta → Borrar mi cuenta. Se borran tu cuenta y todos tus datos de forma permanente.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>6. Seguridad</h2>
+    <p>La conexión es cifrada (HTTPS). Puedes proteger la app con Face ID o tu contraseña, y la app se bloquea sola si no la usas. Aun así, ningún sistema es 100 % infalible: cuida tu contraseña y tu teléfono.</p>
+  </section>
+
+  <section>
+    <h2>7. Términos de uso</h2>
+    <ul>
+      <li>Olivo es una herramienta para organizar tu dinero. <strong>No es un banco</strong>, no mueve dinero y no tiene acceso a tus cuentas bancarias.</li>
+      <li>Los consejos del asesor son orientativos y no reemplazan la asesoría de un profesional financiero.</li>
+      <li>Los movimientos importados de correos pueden leerse mal; revísalos antes de agregarlos.</li>
+      <li>Eres responsable de la información que registras y de mantener segura tu contraseña.</li>
+      <li>Podemos mejorar o cambiar la app y estos términos; si el cambio es importante, te avisaremos en la app.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>8. Menores de edad</h2>
+    <p>Olivo está pensada para personas mayores de 18 años.</p>
+  </section>
+
+  <p class="muted">Olivo · Tu dinero en paz · Hecho en Ecuador</p>
+</main>
+</body>
+</html>

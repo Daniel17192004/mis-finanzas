@@ -193,6 +193,32 @@ export function stopAutoSync(): void {
   document.removeEventListener('visibilitychange', onVisible)
 }
 
+/**
+ * Borra la cuenta para siempre (en la nube y en este teléfono).
+ * Usa la función delete_my_account de Supabase (supabase/delete_account.sql).
+ */
+export async function deleteAccountAndClear(): Promise<void> {
+  const { error } = await supabase().rpc('delete_my_account')
+  if (error) {
+    const missing = error.code === 'PGRST202' || /could not find the function/i.test(error.message)
+    throw new Error(
+      missing
+        ? 'Falta activar el borrado de cuentas en el servidor. Inténtalo más tarde.'
+        : navigator.onLine
+          ? 'No se pudo borrar la cuenta. Inténtalo de nuevo.'
+          : 'Necesitas internet para borrar tu cuenta.',
+      { cause: error },
+    )
+  }
+  stopAutoSync()
+  await supabase().auth.signOut({ scope: 'local' }).catch(() => {})
+  clearLockData()
+  forgetGmailToken()
+  await clearLocal()
+  saveState({ ...EMPTY_SYNC_STATE })
+  setStatus('idle')
+}
+
 /** Sube lo pendiente y cierra la sesión. Borra los datos del teléfono para que otra persona pueda entrar. */
 export async function signOutAndClear(): Promise<void> {
   const user = currentUser

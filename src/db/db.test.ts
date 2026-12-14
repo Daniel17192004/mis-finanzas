@@ -17,6 +17,10 @@ import {
   updateIncome,
   updateRecurring,
   saveGmailImport,
+  addGoal,
+  updateGoal,
+  deleteGoal,
+  moveGoalMoney,
 } from './actions'
 import { exportBackup, exportExpensesCsv, importBackup, validateBackup } from './backup'
 
@@ -207,6 +211,54 @@ describe('fondo de emergencia', () => {
     const e = (await db.expenses.toArray())[0]
     await deleteExpense(db, e.id!)
     expect((await db.settings.get('app'))!.emergencySavedCents).toBe(0)
+  })
+})
+
+describe('metas de ahorro', () => {
+  it('aportar suma a la meta y cuenta como gasto; retirar resta sin gasto', async () => {
+    const id = await addGoal(db, { name: 'Viaje', targetCents: 100000, deadline: '2027-06' })
+    await moveGoalMoney(db, id, 20000, '2026-12-14')
+    await moveGoalMoney(db, id, -5000, '2026-12-15')
+    expect((await db.goals.get(id))!.savedCents).toBe(15000)
+    const exp = await db.expenses.where('goalId').equals(id).toArray()
+    expect(exp).toHaveLength(1)
+    expect(exp[0]).toMatchObject({ concept: 'Ahorro: Viaje', category: 'deuda_ahorro', amountCents: 20000, month: '2026-12' })
+    await expect(moveGoalMoney(db, id, -99999, '2026-12-15')).rejects.toThrow(/No puedes retirar/)
+    await expect(moveGoalMoney(db, id, 0, '2026-12-15')).rejects.toThrow(/mayor a \$0/)
+  })
+  it('borrar el gasto del aporte lo quita de la meta y no deja editarlo desde Gastos', async () => {
+    const id = await addGoal(db, { name: 'Carro', targetCents: 500000 })
+    await moveGoalMoney(db, id, 3000, '2026-12-14')
+    const e = (await db.expenses.where('goalId').equals(id).toArray())[0]
+    await expect(updateExpense(db, e.id!, { concept: 'x', amountCents: 1, category: 'gusto', date: '2026-12-14', kind: 'variable' })).rejects.toThrow(
+      /aporte de ahorro/,
+    )
+    await deleteExpense(db, e.id!)
+    expect((await db.goals.get(id))!.savedCents).toBe(0)
+    expect(await db.expenses.where('goalId').equals(id).count()).toBe(0)
+  })
+  it('editar y borrar la meta conserva los gastos ya hechos', async () => {
+    const id = await addGoal(db, { name: 'Laptop', targetCents: 80000 })
+    await updateGoal(db, id, { name: 'Laptop nueva', targetCents: 90000, deadline: '2027-03' })
+    expect(await db.goals.get(id)).toMatchObject({ name: 'Laptop nueva', targetCents: 90000, deadline: '2027-03', savedCents: 0 })
+    await moveGoalMoney(db, id, 1000, '2026-12-14')
+    await deleteGoal(db, id)
+    expect(await db.goals.count()).toBe(0)
+    const left = await db.expenses.filter((x) => x.concept === 'Ahorro: Laptop nueva').toArray()
+    expect(left).toHaveLength(1)
+    expect(left[0].goalId).toBeUndefined()
+    await expect(addGoal(db, { name: 'X', targetCents: 0 })).rejects.toThrow()
+  })
+  it('las metas viajan en el respaldo', async () => {
+    const id = await addGoal(db, { name: 'Viaje', targetCents: 100000 })
+    await moveGoalMoney(db, id, 2500, '2026-12-14')
+    const json = JSON.parse(JSON.stringify(await exportBackup(db)))
+    const other = new FinanzasDB(`test-goals-${n++}`)
+    await seedFixture(other, DEC)
+    await importBackup(other, json)
+    expect((await other.goals.toArray())[0]).toMatchObject({ name: 'Viaje', savedCents: 2500 })
+    other.close()
+    await other.delete()
   })
 })
 

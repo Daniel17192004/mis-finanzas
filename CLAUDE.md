@@ -50,6 +50,11 @@ Lee este archivo antes de tocar el código. Resume todo lo que se construyó y s
   - Conexión por **ventana emergente** (la app no se recarga): la ventana de Google guarda el permiso y avisa con BroadcastChannel `olivo-gmail`. Si el navegador bloquea la ventana, o en la app instalada del iPhone (donde una ventana aparte se abre en Safari, con otra memoria), Google se abre en la misma ventana y vuelve a Olivo. Al volver así no se pide Face ID otra vez: marca `olivo-gmail-pass` de un solo uso, válida 10 minutos y solo si la dirección trae la respuesta de Google (`src/security/lock.ts`).
   - También está en Ajustes ("Importar de Gmail").
   - Para agregar otro banco: pedir capturas de sus correos, escribir el lector en `bankEmails.ts` con pruebas (datos inventados, nunca los reales) y agregar el remitente en `gmailQuery()`.
+- **Metas de ahorro** (Plan → Metas de ahorro, `src/components/Goals.tsx`, `src/lib/goals.ts`): nombre, monto, mes límite opcional; dice cuánto apartar al mes. Tabla `goals` (Dexie versión 3). Aportar crea un gasto "Ahorro: X" en Deudas y ahorro con `goalId`; borrar ese gasto baja lo ahorrado; retirar no crea gasto.
+- **"Tu mes"** en Inicio (solo mes actual y con ingreso, `src/components/MonthPulse.tsx`, `src/lib/insights.ts`): cuánto puedes gastar al día, proyección al cierre a este ritmo, promedio diario, donde más gastas y próximos pagos fijos.
+- **Buscador** en Gastos (sin tildes ni mayúsculas): concepto, comercio, lugar, banco.
+- **Privacidad y términos**: `public/privacidad.html` (enlazada en Login y Ajustes). Sirve para la verificación de Google y para el App Store.
+- **Borrar mi cuenta** (Ajustes → Tu cuenta): pide contraseña y escribir BORRAR. Usa la función `delete_my_account` de `supabase/delete_account.sql`, **que hay que ejecutar una vez en Supabase** (SQL Editor). Sin ella, la app avisa y no borra nada.
 - **Ajustes:**
   - Cuenta (cambiar contraseña, pide la actual; cerrar sesión), seguridad, apariencia y volver a hacer el cuestionario.
   - Respaldo JSON y CSV.
@@ -108,5 +113,7 @@ npm run check    # tipos + lint + pruebas + build (debe pasar antes de cada push
    - `gmail.readonly` es un permiso restringido: sin verificar la app en Google, solo funciona para hasta 100 usuarios de prueba agregados a mano, y Google muestra un aviso de "app no verificada".
    - Probar con correos reales: los lectores se hicieron con capturas. Si algo sale mal leído, pedir captura y ajustar `bankEmails.ts`.
    - Ver si el débito mensual de la Cuenta Más manda su propio aviso; si es así, no debe duplicar el gasto fijo del ahorro.
-2. Borrar en Supabase los usuarios de prueba `prueba-lock-*` si aún existen.
-3. El README todavía describe la versión vieja ("Mis Finanzas", sin cuentas). Conviene actualizarlo.
+2. Ejecutar `supabase/delete_account.sql` en Supabase (SQL Editor) para que funcione "Borrar mi cuenta".
+3. Poner un correo de contacto/soporte en `public/privacidad.html` (Google y Apple lo piden).
+4. Borrar en Supabase los usuarios de prueba `prueba-lock-*` si aún existen.
+5. El README todavía describe la versión vieja ("Mis Finanzas", sin cuentas). Conviene actualizarlo.

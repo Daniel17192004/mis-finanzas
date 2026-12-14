@@ -11,6 +11,7 @@ import { CATEGORIES, CATEGORY_LABEL, DEFAULT_RULE, type BudgetRule } from '../li
 import { validateAmount, validateDate, validateInteger, validateText } from '../lib/validation'
 import { CAT_STYLE } from '../components/catStyle'
 import { Sheet } from '../components/Sheet'
+import { Goals } from '../components/Goals'
 import { Button, Card, Field, MoneyInput, PageHeader, ProgressBar, SectionTitle, Stat, TextInput } from '../components/ui'
 import { showToast, toastError } from '../components/toast'
 
@@ -443,6 +444,11 @@ export function Plan({ settings }: { settings: Settings }) {
       <Card>
         <SectionTitle>Fondo de emergencia</SectionTitle>
         <EmergencyFund key={`${settings.emergencyMonths}-${settings.emergencyMonthlyCents}`} settings={settings} />
+      </Card>
+
+      <Card>
+        <SectionTitle subtitle="Viajes, carro, estudios: ahorra con un objetivo.">Metas de ahorro</SectionTitle>
+        <Goals />
       </Card>
 
     </div>

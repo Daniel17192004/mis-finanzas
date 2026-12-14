@@ -7,6 +7,7 @@ import { emailToUsername } from '../lib/account'
 import { Button, Card, SectionTitle } from './ui'
 import { Sheet } from './Sheet'
 import { ChangePasswordForm } from './ChangePasswordForm'
+import { DeleteAccountForm } from './DeleteAccountForm'
 import { toastError } from './toast'
 
 const STATUS: Record<string, { text: string; dot: string }> = {
@@ -22,6 +23,7 @@ export function AccountCard() {
   const status = useSyncStatus()
   const [busy, setBusy] = useState(false)
   const [changingPw, setChangingPw] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   if (!cloudEnabled || !session) return null
   const st = STATUS[status]
 
@@ -59,6 +61,14 @@ export function AccountCard() {
           {busy ? 'Cerrando…' : 'Cerrar sesión'}
         </Button>
       </div>
+      <button type="button" onClick={() => setDeleting(true)} className="mt-3 w-full text-center text-xs font-semibold text-muted underline-offset-2 hover:underline">
+        Borrar mi cuenta
+      </button>
+      {deleting && session.user.email && (
+        <Sheet title="Borrar mi cuenta" onClose={() => setDeleting(false)}>
+          <DeleteAccountForm email={session.user.email} />
+        </Sheet>
+      )}
       {changingPw && session.user.email && (
         <Sheet title="Cambiar contraseña" onClose={() => setChangingPw(false)}>
           <ChangePasswordForm email={session.user.email} onDone={() => setChangingPw(false)} />
