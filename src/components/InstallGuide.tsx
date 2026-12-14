@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode, type SVGProps } from 'react'
 import { detectInstallContext, isDesktopContext, type InstallContext } from '../lib/install'
 import { Sheet } from './Sheet'
 import { Button } from './ui'
+import { MenuRow } from './nav'
 
 const DISMISS_KEY = 'mf-install-dismissed'
 
@@ -236,5 +237,56 @@ export function InstallBanner({ compact = false }: { compact?: boolean }) {
         </Sheet>
       )}
     </>
+  )
+}
+
+/** Fila "Instalar la app" para Ajustes (no aparece si ya está instalada). */
+export function InstallMenuRow() {
+  const [context] = useState(getContext)
+  const [open, setOpen] = useState(false)
+  const installEvent = useInstallPrompt()
+  if (context === 'instalada') return null
+  const desktop = isDesktopContext(context)
+  async function installNow() {
+    if (!installEvent) return
+    await installEvent.prompt()
+    await installEvent.userChoice.catch(() => undefined)
+    setOpen(false)
+  }
+  return (
+    <>
+      <MenuRow
+        icon={PlusSquareIcon}
+        tone="olive"
+        title="Instalar la app"
+        detail={context === 'ios-otro' ? 'Ábrela en Safari para instalarla' : desktop ? 'Como un programa, en su propia ventana' : 'En tu pantalla de inicio, a pantalla completa'}
+        onClick={() => setOpen(true)}
+      />
+      {open && (
+        <Sheet title="Instalar Olivo" onClose={() => setOpen(false)}>
+          {installEvent && (
+            <>
+              <Button className="mb-5 w-full" onClick={installNow}>
+                Instalar Olivo ahora
+              </Button>
+              <p className="mb-4 text-sm font-semibold text-muted">O hazlo a mano:</p>
+            </>
+          )}
+          <InstallSteps context={context} />
+          <Button variant={installEvent ? 'secondary' : 'primary'} className="mt-6 w-full" onClick={() => setOpen(false)}>
+            Entendido
+          </Button>
+        </Sheet>
+      )}
+    </>
+  )
+}
+
+function PlusSquareIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden {...p}>
+      <rect x="4" y="4" width="16" height="16" rx="4" />
+      <path d="M12 8.5v7M8.5 12h7" />
+    </svg>
   )
 }

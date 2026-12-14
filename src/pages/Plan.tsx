@@ -12,7 +12,11 @@ import { validateAmount, validateDate, validateInteger, validateText } from '../
 import { CAT_STYLE } from '../components/catStyle'
 import { Sheet } from '../components/Sheet'
 import { Goals } from '../components/Goals'
-import { InvestAgentCard } from '../components/InvestAgent'
+import { InvestAgentScreen, InvestMenuRow } from '../components/InvestAgent'
+import { MenuGroup, MenuRow, SubPage } from '../components/nav'
+import { useNav } from '../components/navContext'
+import { IncomeIcon, PiggyIcon, ShieldIcon, SlidersIcon } from '../components/icons'
+import { useDiagnosis } from '../hooks/advisor'
 import { Button, Card, Field, MoneyInput, PageHeader, ProgressBar, SectionTitle, Stat, TextInput } from '../components/ui'
 import { showToast, toastError } from '../components/toast'
 
@@ -404,56 +408,126 @@ function FundForm({ kind, available, onDone }: { kind: 'in' | 'out'; available: 
 // ---------------- Página ----------------
 
 export function Plan({ settings }: { settings: Settings }) {
+  const nav = useNav()
   const month = currentMonthKey()
   const net = useLiveQuery(async () => {
     const [inc, extras] = await Promise.all([db.monthIncomes.get(month), db.extraIncomes.where('month').equals(month).toArray()])
     const base = inc ?? settings.income
     return computeNetIncome(base.grossCents, base.deductions, extras)
   }, [month, settings.income])
+  const goals = useLiveQuery(() => db.goals.toArray(), [])
+  const diagnosis = useDiagnosis(settings)
 
+  switch (nav.sub) {
+    case 'ingresos':
+      return (
+        <SubPage title="Ingresos" subtitle={`Tu sueldo, descuentos y extras de ${monthLabel(month)}.`}>
+          {net && (
+            <div className="hero-glow rounded-[22px] p-5 text-hero-ink">
+              <p className="text-[13px] font-semibold text-hero-muted">Neto del mes</p>
+              <p className="num mt-1 text-[34px] leading-none font-extrabold tracking-tight">{formatMoney(net.netCents)}</p>
+              <p className="num mt-2 text-xs text-hero-muted">
+                Bruto {formatMoney(net.grossCents)} − descuentos {formatMoney(net.deductionsCents)}
+                {net.extrasCents > 0 ? ` + extras ${formatMoney(net.extrasCents)}` : ''}
+              </p>
+            </div>
+          )}
+          <Card>
+            <SectionTitle>Sueldo y descuentos</SectionTitle>
+            <IncomeEditor key={`${month}-${settings.income.grossCents}`} settings={settings} month={month} />
+          </Card>
+          <Card>
+            <SectionTitle subtitle="Bonos, ventas, trabajos extra: suman solo a este mes.">Ingresos extra</SectionTitle>
+            <ExtraIncomes month={month} />
+          </Card>
+        </SubPage>
+      )
+    case 'presupuesto':
+      return (
+        <SubPage title="Presupuesto" subtitle="Cómo repartes tu neto. Por defecto: 70 % necesidades, 20 % gustos y 10 % deudas y ahorro.">
+          <Card>
+            <RuleEditor key={JSON.stringify(settings.rule)} settings={settings} netCents={net?.netCents ?? 0} />
+          </Card>
+        </SubPage>
+      )
+    case 'fondo':
+      return (
+        <SubPage title="Fondo de emergencia" subtitle="Tu colchón para imprevistos: de 3 a 6 meses de gastos esenciales.">
+          <Card>
+            <EmergencyFund key={`${settings.emergencyMonths}-${settings.emergencyMonthlyCents}`} settings={settings} />
+          </Card>
+        </SubPage>
+      )
+    case 'metas':
+      return (
+        <SubPage title="Metas de ahorro" subtitle="Viajes, carro, estudios: ahorra con un objetivo y una fecha.">
+          <Card>
+            <Goals />
+          </Card>
+        </SubPage>
+      )
+    case 'invertir':
+      return <InvestAgentScreen settings={settings} />
+  }
+
+  const rule = settings.rule
+  const fund = diagnosis ? Math.min(1, diagnosis.emergencyCoverageMonths / Math.max(1, diagnosis.recommendedEmergencyMonths)) : null
+  const goalsSaved = goals?.reduce((a, g) => a + g.savedCents, 0) ?? 0
   return (
     <div className="page">
       <PageHeader title="Mi plan" subtitle="Ingresos, presupuesto y metas" />
 
-      <Card>
-        <SectionTitle>Ingresos de {monthLabel(month)}</SectionTitle>
-        {net && (
-          <div className="mb-4 rounded-2xl hero-glow p-5 text-hero-ink">
-            <p className="text-sm text-hero-muted">Neto del mes</p>
-            <p className="num text-3xl font-extrabold">{formatMoney(net.netCents)}</p>
-            <p className="num mt-1 text-xs text-faint">
-              Bruto {formatMoney(net.grossCents)} − descuentos {formatMoney(net.deductionsCents)}
-              {net.extrasCents > 0 ? ` + extras ${formatMoney(net.extrasCents)}` : ''}
-            </p>
+      {net && (
+        <button type="button" onClick={() => nav.open('ingresos')} className="hero-glow animate-rise span-all block w-full rounded-[24px] p-5 text-left text-hero-ink transition active:scale-[0.99]">
+          <p className="text-[13px] font-semibold text-hero-muted">Tu ingreso neto de {monthLabel(month)}</p>
+          <p className="num mt-1.5 text-[36px] leading-none font-extrabold tracking-tight">{formatMoney(net.netCents)}</p>
+          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/10 pt-3.5">
+            {CATEGORIES.map((c) => (
+              <div key={c}>
+                <p className="truncate text-[11px] font-semibold text-hero-muted">{CATEGORY_LABEL[c]}</p>
+                <p className="num mt-0.5 text-[15px] font-extrabold">{formatMoney(Math.round((net.netCents * rule[c]) / 100))}</p>
+              </div>
+            ))}
           </div>
-        )}
-        <IncomeEditor key={`${month}-${settings.income.grossCents}`} settings={settings} month={month} />
-        <div className="mt-5 border-t border-line pt-4">
-          <p className="mb-2 font-semibold">Ingresos extra</p>
-          <ExtraIncomes month={month} />
-        </div>
-      </Card>
+        </button>
+      )}
 
-      <Card>
-        <SectionTitle>Regla de presupuesto</SectionTitle>
-        <p className="mb-3 text-sm text-muted">
-          Cómo repartes tu neto. Por defecto: 70 % necesidades, 20 % gustos y 10 % deudas y ahorro.
-        </p>
-        <RuleEditor key={JSON.stringify(settings.rule)} settings={settings} netCents={net?.netCents ?? 0} />
-      </Card>
+      <MenuGroup title="Tu dinero">
+        <MenuRow icon={IncomeIcon} tone="olive" title="Ingresos" detail="Sueldo, descuentos y extras" value={net ? formatMoney(net.netCents) : undefined} onClick={() => nav.open('ingresos')} />
+        <MenuRow
+          icon={SlidersIcon}
+          tone="sky"
+          title="Presupuesto"
+          detail="Necesidades, gustos y deudas-ahorro"
+          value={`${rule.necesidad}-${rule.gusto}-${rule.deuda_ahorro}`}
+          onClick={() => nav.open('presupuesto')}
+        />
+      </MenuGroup>
 
-      <Card>
-        <SectionTitle>Fondo de emergencia</SectionTitle>
-        <EmergencyFund key={`${settings.emergencyMonths}-${settings.emergencyMonthlyCents}`} settings={settings} />
-      </Card>
-
-      <Card>
-        <SectionTitle subtitle="Viajes, carro, estudios: ahorra con un objetivo.">Metas de ahorro</SectionTitle>
-        <Goals />
-      </Card>
-
-      <InvestAgentCard settings={settings} />
-
+      <MenuGroup title="Ahorro e inversión">
+        <MenuRow
+          icon={ShieldIcon}
+          tone="wine"
+          title="Fondo de emergencia"
+          detail={
+            diagnosis
+              ? `Cubre ${diagnosis.emergencyCoverageMonths.toFixed(1).replace('.', ',')} de ${diagnosis.recommendedEmergencyMonths} meses`
+              : 'Tu colchón para imprevistos'
+          }
+          value={fund === null ? undefined : formatPercent(fund)}
+          valueTone={fund === null ? undefined : fund >= 1 ? 'good' : fund >= 0.5 ? 'warn' : 'bad'}
+          onClick={() => nav.open('fondo')}
+        />
+        <MenuRow
+          icon={PiggyIcon}
+          tone="olive"
+          title="Metas de ahorro"
+          detail={goals && goals.length > 0 ? `${goals.length} ${goals.length === 1 ? 'meta' : 'metas'}` : 'Viajes, carro, estudios'}
+          value={goals && goals.length > 0 ? formatMoney(goalsSaved) : undefined}
+          onClick={() => nav.open('metas')}
+        />
+        <InvestMenuRow settings={settings} />
+      </MenuGroup>
     </div>
   )
 }

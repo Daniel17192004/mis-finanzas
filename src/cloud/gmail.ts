@@ -111,7 +111,7 @@ export function connectGmail(): Promise<void> {
 /**
  * Se llama al arrancar la app: si venimos de Google, guarda el permiso.
  * - Ventana aparte ("popup"): avisa a Olivo y se cierra. No hay que mostrar la app.
- * - Página completa: limpia la dirección y deja la app en la pestaña Gastos.
+ * - Página completa: limpia la dirección y deja la app en Ajustes (ahí se abre la importación).
  */
 export function captureGmailRedirect(): 'popup' | 'page' | null {
   const hash = window.location.hash.slice(1)
@@ -141,11 +141,11 @@ export function captureGmailRedirect(): 'popup' | 'page' | null {
     return 'popup'
   }
   if (token && valid) sessionStorage.setItem('olivo-gmail-open', '1')
-  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#gastos`)
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#ajustes`)
   return 'page'
 }
 
-/** ¿Hay que abrir la importación al llegar a Gastos? (solo una vez, al volver de Google). */
+/** ¿Hay que abrir la importación al llegar a Ajustes? (solo una vez, al volver de Google). */
 export function consumeGmailOpenFlag(): boolean {
   const v = sessionStorage.getItem('olivo-gmail-open') === '1'
   sessionStorage.removeItem('olivo-gmail-open')

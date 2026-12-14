@@ -9,7 +9,7 @@ import { MARKET } from '../lib/market'
 import { buildSmartAlerts, type AlertTone, type SmartAlert } from '../lib/smartAlerts'
 import { formatMoney } from '../lib/money'
 import { currentMonthKey, todayISO } from '../lib/months'
-import type { Tab } from './BottomNav'
+import { useNav } from './navContext'
 import { Card, LinkButton, SectionTitle } from './ui'
 
 const TONE: Record<AlertTone, { dot: string; label: string }> = {
@@ -25,14 +25,16 @@ export function SmartAlerts({
   expenses,
   availableCents,
   netCents,
-  goTo,
+  limit = 3,
 }: {
   settings: Settings
   expenses: Expense[]
   availableCents: number
   netCents: number
-  goTo: (t: Tab) => void
+  /** Cuántos se muestran antes de "Ver todos". */
+  limit?: number
 }) {
+  const nav = useNav()
   const diagnosis = useDiagnosis(settings)
   const data = useLiveQuery(async () => ({ debts: await db.debts.toArray(), installments: await db.installments.toArray(), goals: await db.goals.toArray() }), [])
   const [all, setAll] = useState(false)
@@ -74,20 +76,20 @@ export function SmartAlerts({
     (c) => formatMoney(c),
   )
   if (alerts.length === 0) return null
-  const shown = all ? alerts : alerts.slice(0, 3)
+  const shown = all ? alerts : alerts.slice(0, limit)
 
   return (
     <Card>
       <SectionTitle
-        subtitle={`Según tus datos y el mercado (al ${MARKET.asOf.split('-').reverse().join('/')})`}
-        action={alerts.length > 3 ? <LinkButton onClick={() => setAll((v) => !v)}>{all ? 'Ver menos' : `Ver los ${alerts.length}`}</LinkButton> : undefined}
+        subtitle="Según tus datos y el mercado de hoy"
+        action={alerts.length > limit ? <LinkButton onClick={() => setAll((v) => !v)}>{all ? 'Ver menos' : `Ver los ${alerts.length}`}</LinkButton> : undefined}
       >
         Avisos para ti
       </SectionTitle>
       <ul className="space-y-2">
         {shown.map((a) => (
           <li key={a.id}>
-            <button type="button" onClick={() => goTo(a.tab)} className="flex w-full gap-2.5 rounded-xl bg-subtle/70 p-3 text-left transition active:bg-subtle">
+            <button type="button" onClick={() => (a.sub ? nav.open(a.sub, a.tab) : nav.goTo(a.tab))} className="flex w-full gap-2.5 rounded-xl bg-subtle/70 p-3 text-left transition active:bg-subtle">
               <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${TONE[a.tone].dot}`} aria-label={TONE[a.tone].label} />
               <span className="min-w-0">
                 <span className="block text-sm font-bold">{a.title}</span>

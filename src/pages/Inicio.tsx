@@ -10,7 +10,6 @@ import { STRATEGY_LABEL } from '../lib/debts'
 import { Alerts } from '../components/Alerts'
 import { MonthPulse } from '../components/MonthPulse'
 import { SmartAlerts } from '../components/SmartAlerts'
-import { InstallBanner } from '../components/InstallGuide'
 import { AdvisorReport, ScoreRing } from '../components/Advisor'
 import { AdvisorChat } from '../components/AdvisorChat'
 import { Sheet } from '../components/Sheet'
@@ -19,10 +18,17 @@ import { HEALTH_LABEL } from '../lib/advisor'
 import { BudgetBars } from '../components/BudgetBars'
 import { CategoryDonut, HistoryBars } from '../components/Charts'
 import { MonthSwitcher } from '../components/MonthSwitcher'
-import { ArrowDownRight, ArrowUpRight, ChevronRight, FlagIcon } from '../components/icons'
+import { ArrowDownRight, ArrowUpRight, CardIcon, ChartIcon, PiggyIcon, PlusIcon, ShieldIcon, SparkIcon, TrendIcon } from '../components/icons'
 import { CAT_STYLE } from '../components/catStyle'
-import { Card, LinkButton, PageHeader, ProgressBar, SectionTitle, Segmented } from '../components/ui'
+import { Card, EmptyState, LinkButton, ListRow, PageHeader, ProgressBar, SectionTitle, Segmented } from '../components/ui'
 import type { Tab } from '../components/BottomNav'
+import { MenuGroup, MenuRow, QuickAction, SubPage } from '../components/nav'
+import { useNav } from '../components/navContext'
+import { ExpenseForm } from '../components/ExpenseForm'
+import { detailSummary } from '../lib/bankEmails'
+import { CATEGORY_SINGULAR } from '../lib/types'
+import { todayISO, shortDate } from '../lib/months'
+import type { Expense } from '../db/schema'
 
 function greeting(now = new Date()): string {
   const h = now.getHours()
@@ -50,58 +56,88 @@ export function Inicio({
   month,
   onMonthChange,
   goTo,
+  onAdd,
 }: {
   settings: Settings
   month: MonthKey
   onMonthChange: (m: MonthKey) => void
   goTo: (t: Tab) => void
+  onAdd: () => void
 }) {
+  const nav = useNav()
+  if (nav.sub === 'reportes') return <Reports settings={settings} month={month} onMonthChange={onMonthChange} />
+  if (nav.sub === 'asesor') return <AdvisorPage settings={settings} />
+  return <Home settings={settings} month={month} onMonthChange={onMonthChange} goTo={goTo} onAdd={onAdd} />
+}
+
+function Home({
+  settings,
+  month,
+  onMonthChange,
+  goTo,
+  onAdd,
+}: {
+  settings: Settings
+  month: MonthKey
+  onMonthChange: (m: MonthKey) => void
+  goTo: (t: Tab) => void
+  onAdd: () => void
+}) {
+  const nav = useNav()
   const data = useMonthData(month, settings)
-  const prev = usePrevMonthSummary(month, settings)
-  const history = useHistory(month, settings)
   const debts = useLiveQuery(() => db.debts.toArray(), [])
-  const diagnosis = useDiagnosis(settings)
-  const [advisorOpen, setAdvisorOpen] = useState(false)
-  const [advisorTab, setAdvisorTab] = useState<'plan' | 'chat'>('plan')
+    const diagnosis = useDiagnosis(settings)
+  const [editing, setEditing] = useState<Expense | null>(null)
 
   if (!data) return null
   const s = data.summary
   const overview = debts ? debtOverview(debts.map((d) => ({ ...d, id: d.id! })), settings.debtExtraCents, currentMonthKey()) : undefined
-  const cmp = prev ? compareMonthSummaries(s, prev) : undefined
-  const hasPrevData = prev && (prev.spentCents > 0 || prev.netCents > 0)
   const negative = s.availableCents < 0
+  const isCurrent = month === currentMonthKey()
+  const today = todayISO()
+  const recent = data.expenses
+    .filter((e) => !isCurrent || e.date <= today)
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt ?? 0) - (a.createdAt ?? 0))
+    .slice(0, 5)
+  const name = settings.profile?.name?.trim()
 
   return (
     <div className="page">
-      <PageHeader subtitle={settings.profile?.name ? `${greeting()}, ${settings.profile.name}` : greeting()} title="Tu resumen" />
-      <div className="span-all space-y-3">
-        <InstallBanner compact />
+      <PageHeader subtitle={greeting()} title={name ? `Hola, ${name}` : 'Hola'} />
+      <div className="span-all">
         <MonthSwitcher month={month} onChange={onMonthChange} />
       </div>
 
-      <section className="hero-glow animate-rise span-all relative overflow-hidden rounded-[22px] p-4.5 text-hero-ink">
-        <p className="text-sm font-semibold text-hero-muted">Disponible este mes</p>
-        <p className={`num mt-1 text-[38px] leading-none font-extrabold lg:text-[44px] tracking-tight ${negative ? 'text-[#f2a093]' : ''}`}>
+      <section className="hero-glow animate-rise span-all relative overflow-hidden rounded-[24px] p-5 text-hero-ink">
+        <p className="text-[13px] font-semibold text-hero-muted">Disponible {isCurrent ? 'este mes' : 'en el mes'}</p>
+        <p className={`num mt-1.5 text-[40px] leading-none font-extrabold tracking-tight lg:text-[46px] ${negative ? 'text-[#f2a093]' : ''}`}>
           {formatMoney(s.availableCents)}
         </p>
         <div className="mt-4">
-          <div className="mb-2 flex justify-between text-xs font-semibold text-hero-muted">
+          <ProgressBar ratio={s.spentRatio} colorClass="bg-[#a9ba6c]" over={s.spentRatio > 1} track="bg-white/12" />
+          <div className="mt-2 flex justify-between text-[11.5px] font-semibold text-hero-muted">
             <span className="num">{formatPercent(s.spentRatio)} gastado</span>
             <span className="num">{formatPercent(Math.max(0, 1 - s.spentRatio))} libre</span>
           </div>
-          <ProgressBar ratio={s.spentRatio} colorClass="bg-[#a9ba6c]" over={s.spentRatio > 1} track="bg-white/12" />
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-4 border-t border-white/10 pt-4">
+        <div className="mt-4 grid grid-cols-2 gap-4 border-t border-white/10 pt-3.5">
           <div>
-            <p className="text-xs font-semibold text-hero-muted">Neto del mes</p>
-            <p className="num mt-0.5 text-xl font-extrabold">{formatMoney(s.netCents)}</p>
+            <p className="text-[11.5px] font-semibold text-hero-muted">Ingreso neto</p>
+            <p className="num mt-0.5 text-lg font-extrabold">{formatMoney(s.netCents)}</p>
           </div>
           <div>
-            <p className="text-xs font-semibold text-hero-muted">Gastado</p>
-            <p className="num mt-0.5 text-xl font-extrabold">{formatMoney(s.spentCents)}</p>
+            <p className="text-[11.5px] font-semibold text-hero-muted">Gastado</p>
+            <p className="num mt-0.5 text-lg font-extrabold">{formatMoney(s.spentCents)}</p>
           </div>
         </div>
       </section>
+
+      <nav aria-label="Accesos rápidos" className="span-all grid grid-cols-4 gap-2 px-1 py-1">
+        <QuickAction icon={PlusIcon} label="Agregar gasto" onClick={onAdd} />
+        <QuickAction icon={ChartIcon} label="Mis reportes" tone="gold" onClick={() => nav.open('reportes')} />
+        <QuickAction icon={PiggyIcon} label="Mis metas" tone="sky" onClick={() => nav.open('metas', 'plan')} />
+        <QuickAction icon={TrendIcon} label="Invertir" tone="wine" onClick={() => nav.open('invertir', 'plan')} />
+      </nav>
 
       {s.alerts.length > 0 && (
         <div className="span-all">
@@ -109,51 +145,100 @@ export function Inicio({
         </div>
       )}
 
+      {isCurrent && <SmartAlerts settings={settings} expenses={data.expenses} availableCents={s.availableCents} netCents={s.netCents} limit={2} />}
+
+      <MenuGroup title="Para ti">
+        {diagnosis && (
+          <MenuRow
+            icon={SparkIcon}
+            tone="wine"
+            title="Tu asesor"
+            detail={`Siguiente paso: ${diagnosis.steps[0].title}`}
+            value={`${diagnosis.score}/100`}
+            valueTone={diagnosis.score >= 70 ? 'good' : diagnosis.score >= 40 ? 'warn' : 'bad'}
+            onClick={() => nav.open('asesor')}
+          />
+        )}
+        <MenuRow
+          icon={CardIcon}
+          tone="ink"
+          title="Deudas"
+          detail={
+            !overview || overview.count === 0
+              ? 'Agrégalas y te digo cuál pagar primero'
+              : overview.freedomMonth
+                ? `Libre en ${monthLabel(overview.freedomMonth)} · ${STRATEGY_LABEL[overview.strategy]}`
+                : 'Con estos pagos no terminas: revisa tus cuotas'
+          }
+          value={overview && overview.count > 0 ? formatMoney(overview.totalCents) : undefined}
+          valueTone={overview && overview.count > 0 ? 'bad' : undefined}
+          onClick={() => goTo('deudas')}
+        />
+        {diagnosis && (
+          <MenuRow
+            icon={ShieldIcon}
+            tone="olive"
+            title="Fondo de emergencia"
+            detail={`Cubre ${diagnosis.emergencyCoverageMonths.toFixed(1).replace('.', ',')} de ${diagnosis.recommendedEmergencyMonths} meses de gastos`}
+            onClick={() => nav.open('fondo', 'plan')}
+          />
+        )}
+      </MenuGroup>
+
+      <Card className="!px-0 !pb-1.5">
+        <div className="px-4">
+          <SectionTitle action={<LinkButton onClick={() => goTo('gastos')}>Ver todos</LinkButton>}>Últimos movimientos</SectionTitle>
+        </div>
+        {recent.length === 0 ? (
+          <div className="px-4 pb-3">
+            <EmptyState icon={<CardIcon width={22} height={22} />} title="Sin gastos todavía">Toca “Agregar gasto” para registrar el primero.</EmptyState>
+          </div>
+        ) : (
+          <ul className="divide-y divide-line/70">
+            {recent.map((e) => (
+              <li key={e.id}>
+                <ListRow
+                  barClass={CAT_STYLE[e.category].bar}
+                  title={e.concept}
+                  subtitle={`${shortDate(e.date)} · ${e.detail ? detailSummary(e.detail) : CATEGORY_SINGULAR[e.category]}`}
+                  amount={formatMoney(e.amountCents)}
+                  onClick={() => setEditing(e)}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      {editing && (
+        <Sheet title="Editar gasto" onClose={() => setEditing(null)}>
+          <ExpenseForm key={editing.id} expense={editing} onDone={() => setEditing(null)} />
+        </Sheet>
+      )}
+    </div>
+  )
+}
+
+/** "Mis reportes": todo el análisis del mes en su propia pantalla. */
+function Reports({ settings, month, onMonthChange }: { settings: Settings; month: MonthKey; onMonthChange: (m: MonthKey) => void }) {
+  const nav = useNav()
+  const data = useMonthData(month, settings)
+  const prev = usePrevMonthSummary(month, settings)
+  const history = useHistory(month, settings)
+  if (!data) return null
+  const s = data.summary
+  const cmp = prev ? compareMonthSummaries(s, prev) : undefined
+  const hasPrevData = prev && (prev.spentCents > 0 || prev.netCents > 0)
+  return (
+    <SubPage title="Mis reportes" subtitle="Cómo va tu dinero este mes y cómo vienes de los anteriores.">
+      <MonthSwitcher month={month} onChange={onMonthChange} />
+
       {month === currentMonthKey() && s.netCents > 0 && (
         <MonthPulse expenses={data.expenses} month={month} availableCents={s.availableCents} netCents={s.netCents} />
       )}
 
-      {month === currentMonthKey() && (
-        <SmartAlerts settings={settings} expenses={data.expenses} availableCents={s.availableCents} netCents={s.netCents} goTo={goTo} />
-      )}
-
-      {diagnosis && (
-        <Card>
-          <SectionTitle
-            action={
-              <LinkButton
-                onClick={() => {
-                  setAdvisorTab('chat')
-                  setAdvisorOpen(true)
-                }}
-              >
-                Pregúntame
-              </LinkButton>
-            }
-          >
-            Tu asesor
-          </SectionTitle>
-          <button
-            type="button"
-            onClick={() => {
-              setAdvisorTab('plan')
-              setAdvisorOpen(true)
-            }}
-            className="flex w-full items-center gap-4 text-left"
-          >
-            <ScoreRing score={diagnosis.score} level={diagnosis.level} size={64} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold text-muted">Salud financiera: {HEALTH_LABEL[diagnosis.level]}</span>
-              <span className="mt-0.5 block font-bold text-ink">Siguiente paso: {diagnosis.steps[0].title}</span>
-              <span className="mt-0.5 line-clamp-2 block text-sm text-muted">{diagnosis.steps[0].detail}</span>
-            </span>
-            <ChevronRight width={18} height={18} className="shrink-0 text-faint" />
-          </button>
-        </Card>
-      )}
-
       <Card>
-        <SectionTitle action={<LinkButton onClick={() => goTo('plan')}>Editar</LinkButton>} subtitle="Cómo va tu presupuesto del mes">
+        <SectionTitle action={<LinkButton onClick={() => nav.open('presupuesto', 'plan')}>Editar</LinkButton>} subtitle="Cómo va tu presupuesto del mes">
           Tu regla {settings.rule.necesidad}-{settings.rule.gusto}-{settings.rule.deuda_ahorro}
         </SectionTitle>
         <BudgetBars budgets={s.budgets} />
@@ -162,44 +247,6 @@ export function Inicio({
       <Card>
         <SectionTitle>Por categoría</SectionTitle>
         <CategoryDonut byCategory={s.byCategory} totalCents={s.spentCents} />
-      </Card>
-
-      <Card>
-        <SectionTitle action={overview && overview.count > 0 ? <LinkButton onClick={() => goTo('deudas')}>Ver plan</LinkButton> : undefined}>
-          Deudas
-        </SectionTitle>
-        {!overview || overview.count === 0 ? (
-          <button type="button" onClick={() => goTo('deudas')} className="flex w-full items-center gap-3 rounded-2xl bg-subtle p-4 text-left active:bg-line">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
-              <FlagIcon width={20} height={20} />
-            </span>
-            <span className="flex-1">
-              <span className="block font-bold">Agrega tus deudas</span>
-              <span className="text-sm text-muted">Te digo cuál atacar primero y cuándo quedas libre.</span>
-            </span>
-            <ChevronRight width={18} height={18} className="text-faint" />
-          </button>
-        ) : (
-          <button type="button" onClick={() => goTo('deudas')} className="grid w-full grid-cols-2 gap-4 text-left">
-            <div>
-              <p className="text-xs font-semibold text-muted">Total que debes</p>
-              <p className="num mt-0.5 text-2xl font-extrabold text-wine">{formatMoney(overview.totalCents)}</p>
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-muted">Libre de deudas</p>
-              {overview.freedomMonth ? (
-                <>
-                  <p className="mt-0.5 text-xl font-extrabold text-accent capitalize">{monthLabel(overview.freedomMonth)}</p>
-                  <p className="text-xs text-muted">
-                    {overview.months} {overview.months === 1 ? 'mes' : 'meses'} · {STRATEGY_LABEL[overview.strategy]}
-                  </p>
-                </>
-              ) : (
-                <p className="mt-0.5 text-sm font-bold text-danger">Con estos pagos no terminas. Revisa tus cuotas.</p>
-              )}
-            </div>
-          </button>
-        )}
       </Card>
 
       <Card>
@@ -235,23 +282,40 @@ export function Inicio({
           </ul>
         )}
       </Card>
+    </SubPage>
+  )
+}
 
-      {advisorOpen && diagnosis && (
-        <Sheet title="Tu asesor" onClose={() => setAdvisorOpen(false)}>
-          <div className="mb-5">
-            <Segmented
-              ariaLabel="Sección del asesor"
-              value={advisorTab}
-              onChange={setAdvisorTab}
-              options={[
-                { value: 'plan', label: 'Mi plan' },
-                { value: 'chat', label: 'Pregúntame' },
-              ]}
-            />
-          </div>
-          {advisorTab === 'plan' ? <AdvisorReport d={diagnosis} /> : <AdvisorChat settings={settings} diagnosis={diagnosis} />}
-        </Sheet>
+/** Tu asesor: diagnóstico, pasos y preguntas rápidas. */
+function AdvisorPage({ settings }: { settings: Settings }) {
+  const diagnosis = useDiagnosis(settings)
+  const [tab, setTab] = useState<'plan' | 'chat'>('plan')
+  return (
+    <SubPage title="Tu asesor" subtitle="Tu salud financiera, el siguiente paso y respuestas a “¿me alcanza para…?”.">
+      {!diagnosis ? null : (
+        <>
+          <Card>
+            <div className="flex items-center gap-4">
+              <ScoreRing score={diagnosis.score} level={diagnosis.level} size={68} />
+              <div className="min-w-0">
+                <p className="eyebrow">Salud financiera</p>
+                <p className="text-lg font-extrabold">{HEALTH_LABEL[diagnosis.level]}</p>
+                <p className="mt-0.5 text-sm text-muted">Siguiente paso: {diagnosis.steps[0].title}</p>
+              </div>
+            </div>
+          </Card>
+          <Segmented
+            ariaLabel="Sección del asesor"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: 'plan', label: 'Mi plan' },
+              { value: 'chat', label: 'Pregúntame' },
+            ]}
+          />
+          <Card>{tab === 'plan' ? <AdvisorReport d={diagnosis} /> : <AdvisorChat settings={settings} diagnosis={diagnosis} />}</Card>
+        </>
       )}
-    </div>
+    </SubPage>
   )
 }

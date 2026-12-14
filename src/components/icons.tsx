@@ -144,3 +144,85 @@ export const MailIcon = (p: P) => (
     <path d="m4 7.5 8 5.5 8-5.5" />
   </svg>
 )
+export const ChartIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4 20h16" />
+    <rect x="5.5" y="11" width="3" height="6" rx="1" />
+    <rect x="10.5" y="6.5" width="3" height="10.5" rx="1" />
+    <rect x="15.5" y="9" width="3" height="8" rx="1" />
+  </svg>
+)
+export const SparkIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M12 3.5c.5 3.6 1.9 5 5.5 5.5-3.6.5-5 1.9-5.5 5.5-.5-3.6-1.9-5-5.5-5.5 3.6-.5 5-1.9 5.5-5.5z" />
+    <path d="M18 14.5c.25 1.7.8 2.25 2.5 2.5-1.7.25-2.25.8-2.5 2.5-.25-1.7-.8-2.25-2.5-2.5 1.7-.25 2.25-.8 2.5-2.5z" />
+  </svg>
+)
+export const TrendIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="m3.5 16.5 5.5-5.5 4 4 7.5-7.5" />
+    <path d="M15 7.5h5.5V13" />
+  </svg>
+)
+export const PiggyIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M5 11.5C5 8.5 8 6 12 6c1.4 0 2.7.3 3.8.8L18.5 5v3.2c.8.8 1.3 1.7 1.5 2.8h1v3h-1.4c-.5 1-1.3 1.9-2.3 2.5V19h-2.5v-1.6a9 9 0 0 1-3.6 0V19H8.7v-2.1C6.4 15.8 5 13.8 5 11.5z" />
+    <path d="M15.5 10.5h.01" strokeWidth={2.6} />
+    <path d="M5 11.5c-1.2 0-2-.7-2-1.8" />
+  </svg>
+)
+export const IncomeIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <rect x="3" y="6" width="18" height="12" rx="2.5" />
+    <circle cx="12" cy="12" r="2.6" />
+    <path d="M6.5 9.5v.01M17.5 14.5v.01" strokeWidth={2.4} />
+  </svg>
+)
+export const SlidersIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+    <circle cx="16" cy="7" r="2" />
+    <circle cx="10" cy="17" r="2" />
+  </svg>
+)
+export const UserIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <circle cx="12" cy="8.5" r="3.8" />
+    <path d="M4.5 20c.9-3.6 3.9-5.6 7.5-5.6s6.6 2 7.5 5.6" />
+  </svg>
+)
+export const MoonIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+  </svg>
+)
+export const DownloadIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" />
+    <path d="M4.5 16.5V18a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1.5" />
+  </svg>
+)
+export const RefreshIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M19.5 12A7.5 7.5 0 0 1 6.2 16.8M4.5 12A7.5 7.5 0 0 1 17.8 7.2" />
+    <path d="M18 3.5v4h-4M6 20.5v-4h4" />
+  </svg>
+)
+export const DocIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5z" />
+    <path d="M13.5 3.5V8H18M9 12.5h6M9 16h4" />
+  </svg>
+)
+export const ChatIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4.5 18.5V7a2.5 2.5 0 0 1 2.5-2.5h10A2.5 2.5 0 0 1 19.5 7v6.5A2.5 2.5 0 0 1 17 16H8z" />
+    <path d="M8.5 9.5h7M8.5 12.5h4.5" />
+  </svg>
+)
+export const CalendarIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+    <path d="M3.5 9.5h17M8 3v4M16 3v4" />
+  </svg>
+)

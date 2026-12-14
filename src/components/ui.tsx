@@ -58,7 +58,7 @@ export function Button({
 
 /** Enlace de texto en verde olivo (acciones secundarias). */
 export function LinkButton({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" {...props} className={`text-sm font-bold text-accent active:opacity-70 ${className}`} />
+  return <button type="button" {...props} className={`shrink-0 text-sm font-bold whitespace-nowrap text-accent active:opacity-70 ${className}`} />
 }
 
 export function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: ReactNode }) {

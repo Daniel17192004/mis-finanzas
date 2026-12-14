@@ -9,9 +9,17 @@ import { AccountCard } from '../components/AccountCard'
 import { SecurityCard } from '../components/SecurityCard'
 import { GmailImport } from '../components/GmailImport'
 import { Sheet } from '../components/Sheet'
-import { MailIcon } from '../components/icons'
+import { DocIcon, DownloadIcon, MailIcon, MoonIcon, RefreshIcon, ShieldIcon, SparkIcon, UserIcon } from '../components/icons'
+import { MenuGroup, MenuRow, SubPage } from '../components/nav'
+import { useNav } from '../components/navContext'
+import { useSession } from '../cloud/useAuth'
+import { useSyncStatus } from '../cloud/useSyncStatus'
+import { emailToUsername } from '../lib/account'
+import { autolockOn, getLockConfig, useLockVersion } from '../security/lock'
 import { checkForUpdate } from '../pwa/update'
-import { Button, Card, PageHeader, SectionTitle, Segmented } from '../components/ui'
+import { consumeGmailOpenFlag } from '../cloud/gmail'
+import { InstallMenuRow } from '../components/InstallGuide'
+import { Button, Card, PageHeader, Segmented } from '../components/ui'
 import { showToast, toastError } from '../components/toast'
 
 // ---------------- Respaldo ----------------
@@ -96,22 +104,131 @@ function BackupSection() {
 
 // ---------------- Página ----------------
 
+const THEME_LABEL: Record<Theme, string> = { system: 'Automático', light: 'Claro', dark: 'Oscuro' }
+const SYNC_TEXT: Record<string, { text: string; dot: string }> = {
+  idle: { text: 'Todo guardado en tu cuenta', dot: 'bg-accent' },
+  pending: { text: 'Guardando cambios…', dot: 'bg-warn' },
+  syncing: { text: 'Sincronizando…', dot: 'bg-warn' },
+  offline: { text: 'Sin internet: se subirá al conectarte', dot: 'bg-faint' },
+  error: { text: 'No se pudo sincronizar. Se reintentará.', dot: 'bg-danger' },
+}
+
 export function Ajustes({ settings }: { settings: Settings }) {
-  const [gmail, setGmail] = useState(false)
+  const nav = useNav()
+  const session = useSession()
+  const sync = useSyncStatus()
+  useLockVersion()
+  // Al volver de dar permiso en Google, la importación se abre sola.
+  const [gmail, setGmail] = useState(consumeGmailOpenFlag)
+
+  switch (nav.sub) {
+    case 'cuenta':
+      return (
+        <SubPage title="Tu cuenta" subtitle="Tu usuario, contraseña y sesión.">
+          <AccountCard />
+        </SubPage>
+      )
+    case 'seguridad':
+      return (
+        <SubPage title="Seguridad" subtitle="Protege tu información como en la app del banco.">
+          <SecurityCard label={settings.profile?.name ?? ''} />
+        </SubPage>
+      )
+    case 'apariencia':
+      return (
+        <SubPage title="Apariencia" subtitle="Automático sigue el modo claro u oscuro de tu teléfono.">
+          <Card>
+            <Segmented<Theme>
+              ariaLabel="Tema"
+              value={settings.theme}
+              onChange={(t) => updateSettings(db, { theme: t }).catch(toastError)}
+              options={[
+                { value: 'system', label: 'Automático' },
+                { value: 'light', label: 'Claro' },
+                { value: 'dark', label: 'Oscuro' },
+              ]}
+            />
+          </Card>
+        </SubPage>
+      )
+    case 'respaldo':
+      return (
+        <SubPage title="Respaldo y exportar" subtitle="Descarga tus datos en Excel o guarda una copia extra.">
+          <Card>
+            <BackupSection />
+          </Card>
+        </SubPage>
+      )
+  }
+
+  const user = session?.user.email ? emailToUsername(session.user.email) : settings.profile?.name ?? 'Tú'
+  const st = SYNC_TEXT[sync] ?? SYNC_TEXT.idle
+  const faceId = getLockConfig() !== null
+  const lockText = faceId ? 'Face ID activado' : autolockOn() ? 'Contraseña al volver a la app' : 'Sin bloqueo'
+
   return (
-    <div className="page">
+    <div className="page page-single">
       <PageHeader title="Ajustes" subtitle="Cuenta, seguridad y preferencias" />
 
-      <AccountCard />
+      <button
+        type="button"
+        onClick={() => (cloudEnabled && session ? nav.open('cuenta') : undefined)}
+        className="card flex items-center gap-3.5 rounded-[22px] bg-surface p-4 text-left transition active:bg-subtle"
+      >
+        <span className="hero-glow flex h-13 w-13 shrink-0 items-center justify-center rounded-[18px] text-xl font-extrabold text-hero-ink uppercase">
+          {user.slice(0, 1)}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[17px] font-extrabold tracking-[-0.01em]">{user}</span>
+          {cloudEnabled && session ? (
+            <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
+              <span className={`h-2 w-2 rounded-full ${st.dot}`} />
+              {st.text}
+            </span>
+          ) : (
+            <span className="mt-0.5 block text-xs text-muted">Tus datos viven en este teléfono</span>
+          )}
+        </span>
+      </button>
 
-      <SecurityCard label={settings.profile?.name ?? ''} />
+      <MenuGroup title="Cuenta y seguridad">
+        {cloudEnabled && session && <MenuRow icon={UserIcon} tone="ink" title="Tu cuenta" detail="Contraseña, cerrar sesión" onClick={() => nav.open('cuenta')} />}
+        <MenuRow icon={ShieldIcon} tone="olive" title="Seguridad" detail={lockText} onClick={() => nav.open('seguridad')} />
+      </MenuGroup>
 
-      <Card>
-        <SectionTitle subtitle="Lee los avisos de tu banco (compras, transferencias, rol de pagos y ahorro) y te propone los movimientos para que los revises.">Importar de Gmail</SectionTitle>
-        <Button variant="secondary" className="w-full" onClick={() => setGmail(true)}>
-          <MailIcon width={18} height={18} /> Revisar mis correos del banco
-        </Button>
-      </Card>
+      <MenuGroup title="Tus datos">
+        <MenuRow icon={MailIcon} tone="sky" title="Importar de Gmail" detail="Compras, transferencias y rol de pagos" onClick={() => setGmail(true)} />
+        <MenuRow icon={DownloadIcon} tone="gold" title="Respaldo y exportar" detail="Excel, respaldo y restaurar" onClick={() => nav.open('respaldo')} />
+      </MenuGroup>
+
+      <MenuGroup title="Preferencias">
+        <MenuRow icon={MoonIcon} tone="ink" title="Apariencia" value={<span className="font-semibold text-muted">{THEME_LABEL[settings.theme]}</span>} onClick={() => nav.open('apariencia')} />
+        <MenuRow
+          icon={SparkIcon}
+          tone="wine"
+          title="Repetir el cuestionario"
+          detail="Si cambió tu sueldo, tus deudas o tu meta"
+          onClick={() => {
+            if (window.confirm('¿Responder el cuestionario de nuevo? Tus gastos y deudas se conservan.')) updateSettings(db, { profile: undefined }).catch(toastError)
+          }}
+        />
+      </MenuGroup>
+
+      <MenuGroup title="Ayuda">
+        <MenuRow
+          icon={RefreshIcon}
+          tone="olive"
+          title="Actualizar la app"
+          detail="Se actualiza sola; toca para ver ya lo último"
+          chevron={false}
+          onClick={async () => {
+            showToast('Buscando actualización…')
+            if (!(await checkForUpdate())) showToast('Sin internet: inténtalo cuando tengas conexión')
+          }}
+        />
+        <InstallMenuRow />
+        <MenuRow icon={DocIcon} tone="ink" title="Privacidad y términos" href="./privacidad.html" />
+      </MenuGroup>
 
       {gmail && (
         <Sheet title="Importar de Gmail" onClose={() => setGmail(false)}>
@@ -119,59 +236,7 @@ export function Ajustes({ settings }: { settings: Settings }) {
         </Sheet>
       )}
 
-      <Card>
-        <SectionTitle>Apariencia</SectionTitle>
-        <Segmented<Theme>
-          ariaLabel="Tema"
-          value={settings.theme}
-          onChange={(t) => updateSettings(db, { theme: t }).catch(toastError)}
-          options={[
-            { value: 'system', label: 'Automático' },
-            { value: 'light', label: 'Claro' },
-            { value: 'dark', label: 'Oscuro' },
-          ]}
-        />
-      </Card>
-
-      <Card>
-        <SectionTitle subtitle="Si cambió tu sueldo, tus deudas o tu meta, vuelve a responder para actualizar tu plan.">Asesor financiero</SectionTitle>
-        <Button
-          variant="secondary"
-          className="w-full"
-          onClick={() => {
-            if (window.confirm('¿Responder el cuestionario de nuevo? Tus gastos y deudas se conservan.')) updateSettings(db, { profile: undefined }).catch(toastError)
-          }}
-        >
-          Responder el cuestionario de nuevo
-        </Button>
-      </Card>
-
-      <Card>
-        <SectionTitle subtitle="La app se actualiza sola al abrirla. Si quieres ver ya lo último, toca aquí.">Actualizar la app</SectionTitle>
-        <Button
-          variant="secondary"
-          className="w-full"
-          onClick={async () => {
-            showToast('Buscando actualización…')
-            if (!(await checkForUpdate())) showToast('Sin internet: inténtalo cuando tengas conexión')
-          }}
-        >
-          Actualizar ahora
-        </Button>
-      </Card>
-
-      <Card>
-        <SectionTitle>Respaldo y exportar</SectionTitle>
-        <BackupSection />
-      </Card>
-
-      <p className="text-center text-xs">
-        <a href="./privacidad.html" target="_blank" rel="noopener" className="font-semibold text-accent">
-          Privacidad y términos de uso
-        </a>
-      </p>
-
-      <p className="px-2 pb-4 text-center text-xs text-faint">
+      <p className="px-2 pt-1 pb-4 text-center text-xs text-faint">
         Olivo · {cloudEnabled ? 'Tus datos se guardan en tu cuenta y funcionan sin internet.' : 'Sin cuentas ni servidores: nada sale de tu teléfono.'}
       </p>
     </div>

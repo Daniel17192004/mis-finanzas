@@ -51,14 +51,14 @@ export function Installments({ netCents }: { netCents: number }) {
   return (
     <Card className="span-all">
       <SectionTitle
-        subtitle="Compras en cuotas con tarjeta o en almacenes. Las cuotas se registran solas cada mes."
+        subtitle="Las cuotas se registran solas cada mes como gasto."
         action={
-          <Button className="min-h-9 shrink-0 rounded-full px-3.5 py-1.5 text-sm" onClick={() => setSheet('new')}>
+          <Button variant="secondary" className="min-h-9 shrink-0 rounded-full px-3.5 py-1.5 text-sm" onClick={() => setSheet('new')}>
             + Diferido
           </Button>
         }
       >
-        Compras diferidas
+        Tus compras en cuotas
       </SectionTitle>
 
       {active.length === 0 ? (

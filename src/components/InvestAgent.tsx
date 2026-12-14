@@ -8,9 +8,11 @@ import { committedByMonth, cuotaLevel } from '../lib/installments'
 import { computeNetIncome } from '../lib/income'
 import { formatMoney, parseMoney } from '../lib/money'
 import { currentMonthKey, todayISO } from '../lib/months'
-import { Button, Card, Field, MoneyInput, SectionTitle, Segmented, TextInput } from './ui'
-import { Sheet } from './Sheet'
+import { Field, MoneyInput, Segmented, TextInput } from './ui'
 import { PlanTab } from './InvestPlan'
+import { MenuRow, SubPage } from './nav'
+import { useNav } from './navContext'
+import { TrendIcon } from './icons'
 
 const VERDICT_STYLE: Record<Verdict, { box: string; label: string }> = {
   invierte: { box: 'bg-accent-soft text-accent-ink', label: 'Puedes invertir' },
@@ -45,29 +47,30 @@ function useAgent(settings: Settings): AgentResult | undefined {
   )
 }
 
-/** Tarjeta del agente de inversión (en Plan) que abre el análisis completo. */
-export function InvestAgentCard({ settings }: { settings: Settings }) {
+/** Fila del menú de Plan con el veredicto del agente. */
+export function InvestMenuRow({ settings }: { settings: Settings }) {
   const r = useAgent(settings)
-  const [open, setOpen] = useState(false)
-  if (!r) return null
-  const v = VERDICT_STYLE[r.verdict]
+  const nav = useNav()
   return (
-    <Card>
-      <SectionTitle subtitle={`Analiza tu situación y el mercado de Ecuador y del mundo · datos al ${FECHA(MARKET.asOf)}`}>Tu agente de inversión</SectionTitle>
-      <div className={`rounded-2xl p-3.5 ${v.box}`}>
-        <p className="eyebrow !text-current opacity-80">{v.label}</p>
-        <p className="mt-1 font-bold">{r.headline}</p>
-        <p className="mt-1 text-sm opacity-90">{r.summary}</p>
-      </div>
-      <Button variant="secondary" className="mt-3 w-full" onClick={() => setOpen(true)}>
-        Ver análisis, aprender y dónde invertir
-      </Button>
-      {open && (
-        <Sheet title="Tu agente de inversión" onClose={() => setOpen(false)}>
-          <InvestPanel r={r} settings={settings} />
-        </Sheet>
-      )}
-    </Card>
+    <MenuRow
+      icon={TrendIcon}
+      tone="gold"
+      title="Agente de inversión"
+      detail={r ? r.headline : 'Analiza Ecuador y el mundo'}
+      value={r ? VERDICT_STYLE[r.verdict].label : undefined}
+      valueTone={r ? (r.verdict === 'invierte' ? 'good' : r.verdict === 'espera' ? 'warn' : 'bad') : undefined}
+      onClick={() => nav.open('invertir')}
+    />
+  )
+}
+
+/** Pantalla completa del agente (Plan → Agente de inversión). */
+export function InvestAgentScreen({ settings }: { settings: Settings }) {
+  const r = useAgent(settings)
+  return (
+    <SubPage title="Agente de inversión" subtitle={`Analiza tu situación y el mercado de Ecuador y del mundo · datos al ${FECHA(MARKET.asOf)}`}>
+      {r && <InvestPanel r={r} settings={settings} />}
+    </SubPage>
   )
 }
 

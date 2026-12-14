@@ -227,7 +227,7 @@ export function diagnose(input: AdvisorInput): Diagnosis {
   steps.push({
     id: 'registro',
     priority: 'siguiente',
-    title: 'Registra cada gasto con el botón +',
+    title: 'Registra cada gasto apenas lo hagas',
     detail: 'Con tus gastos reales te aviso a tiempo cuando te acerques al límite de cada categoría.',
   })
 

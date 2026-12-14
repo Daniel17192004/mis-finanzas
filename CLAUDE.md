@@ -47,19 +47,18 @@ Nunca incluir contraseñas ni claves secretas: esas las guarda Daniel.
   - Face ID mediante WebAuthn (passkey de plataforma). Solo se pide al tocar el botón.
   - Pide Face ID o contraseña al reabrir la app, después de 1 minuto en segundo plano y después de 5 minutos sin uso.
   - Pantalla de privacidad en el selector de apps.
-- **Importar de Gmail** (botón "Gmail" en la pestaña Gastos):
+- **Importar de Gmail** (solo en Ajustes → Importar de Gmail):
   - `src/lib/bankEmails.ts` (con pruebas): lee los correos y los convierte en movimientos. Entiende:
     - Banco Bolivariano (Avisos24): compras con tarjeta (comercio, lugar, fecha y hora, tarjeta) y transferencias recibidas (ingreso).
     - Banco Bolivariano "Cuenta Más" (ahorro programado): se propone como gasto fijo en Deudas y ahorro (monto y día de débito).
     - Banco Guayaquil: comprobantes de transferencia interna y a otros bancos (beneficiario, banco destino, comisión, comprobante, concepto).
     - Rol de pagos de RRHH: se propone como sueldo del período; el neto lo confirma el usuario (el monto viene en un PDF que no se lee).
-  - `src/cloud/gmail.ts`: OAuth de Google (ventana emergente, ver abajo) (`response_type=token`, permiso `gmail.readonly`, dura 1 hora, guardado solo en el teléfono). `captureGmailRedirect()` en `main.tsx` guarda el permiso al volver y abre Gastos. Lee la API de Gmail directo desde el navegador; no hay servidor.
+  - `src/cloud/gmail.ts`: OAuth de Google (ventana emergente, ver abajo) (`response_type=token`, permiso `gmail.readonly`, dura 1 hora, guardado solo en el teléfono). `captureGmailRedirect()` en `main.tsx` guarda el permiso al volver y abre Ajustes con la importación. Lee la API de Gmail directo desde el navegador; no hay servidor.
   - `src/components/GmailImport.tsx`: lista para revisar (marcar, cambiar concepto y categoría) y agregar. La categoría se aprende de gastos anteriores con el mismo concepto.
   - Los gastos importados guardan `detail` (tipo, a quién, dónde, hora, banco y cuenta, comisión, comprobante) y `sourceId`. La tabla `importedEmails` (Dexie versión 2) recuerda los correos ya revisados para no repetirlos.
   - El id de cliente OAuth va en `CLIENT_ID` de `src/cloud/gmail.ts` (o la variable `VITE_GOOGLE_CLIENT_ID`). Es público. Mientras esté vacío, la app dice que falta configurarlo.
   - Formatos vistos en correos reales: Bolivariano (compra nueva y vieja, transferencia enviada/recibida, entre cuentas propias, retiro en cajero, débito de ahorro programado) y Banco Guayaquil (consumo con tarjeta y comprobantes). Las fechas ambiguas (día/mes o mes/día) se resuelven con la fecha del correo. Transferencias a cuentas propias (nombre parecido al titular) y retiros se proponen desmarcados.
   - Conexión por **ventana emergente** (la app no se recarga): la ventana de Google guarda el permiso y avisa con BroadcastChannel `olivo-gmail`. Si el navegador bloquea la ventana, o en la app instalada del iPhone (donde una ventana aparte se abre en Safari, con otra memoria), Google se abre en la misma ventana y vuelve a Olivo. Al volver así no se pide Face ID otra vez: marca `olivo-gmail-pass` de un solo uso, válida 10 minutos y solo si la dirección trae la respuesta de Google (`src/security/lock.ts`).
-  - También está en Ajustes ("Importar de Gmail").
   - **Compras diferidas desde Gmail**: en cada compra con tarjeta hay "La diferí" (cuotas 3–24 e interés): se guarda como compra diferida (acción `installment` de `saveGmailImport`) y solo las cuotas cuentan como gasto. Si la compra coincide con un diferido ya registrado (`matchInstallment`: mismo valor ±1 % o $1 y primera cuota hasta 2 meses después), se propone desmarcada con un aviso, para no contarla dos veces.
   - Para agregar otro banco: pedir capturas de sus correos, escribir el lector en `bankEmails.ts` con pruebas (datos inventados, nunca los reales) y agregar el remitente en `gmailQuery()`.
 - **Metas de ahorro** (Plan → Metas de ahorro, `src/components/Goals.tsx`, `src/lib/goals.ts`): nombre, monto, mes límite opcional; dice cuánto apartar al mes. Tabla `goals` (Dexie versión 3). Aportar crea un gasto "Ahorro: X" en Deudas y ahorro con `goalId`; borrar ese gasto baja lo ahorrado; retirar no crea gasto.
@@ -79,6 +78,13 @@ Nunca incluir contraseñas ni claves secretas: esas las guarda Daniel.
   - Botón "Actualizar ahora" (`src/pwa/update.ts`). La app igual se actualiza sola al abrirse, al volver a primer plano y cada 30 min.
   - **Excel profesional** (`src/export/excel.ts`, exceljs cargado solo al exportar): 9 hojas con fórmulas.
 - **Guía de instalación** (`src/components/InstallGuide.tsx`): pasos para Safari de iPhone, otros navegadores de iPhone, Android, Chrome/Edge en computadora (con botón "Instalar ahora"), Safari en Mac (Añadir al Dock) y Firefox.
+- **Navegación tipo app del banco** (`src/components/nav.tsx`, `src/components/navContext.ts`): cada pestaña es un menú corto y cada parte abre su propia subpantalla con "← Atrás". La ruta va en la dirección: `#tab/sub` (por ejemplo `#plan/metas`). `useNav()` da `open(sub, tab?)`, `back()` y `goTo(tab)`. Al abrir se hace `pushState` (el botón atrás del navegador y el gesto funcionan) y al volver se recupera el lugar del scroll. Componentes: `SubPage`, `MenuGroup`, `MenuRow` (ícono, título, detalle, valor), `QuickAction`.
+  - **Inicio**: saldo disponible, 4 accesos rápidos (Agregar gasto, Mis reportes, Mis metas, Invertir), alertas, "Avisos para ti" (2), "Para ti" (asesor, deudas, fondo) y últimos 5 movimientos. Subpantallas: `reportes` (Tu mes, regla, categorías, 6 meses, contra el mes anterior) y `asesor`.
+  - **Gastos**: botón "Agregar" arriba, fila "Gastos fijos" (subpantalla `fijos`), filtros, buscador y lista.
+  - **Deudas**: resumen, filas "Tu plan para salir" (`plan`, el simulador) y "Compras diferidas" (`diferidos`), y la lista de deudas.
+  - **Plan**: neto del mes con el reparto, y menú: `ingresos`, `presupuesto`, `fondo`, `metas`, `invertir` (agente).
+  - **Ajustes**: perfil, Cuenta (`cuenta`), Seguridad (`seguridad`), Importar de Gmail (hoja), Respaldo (`respaldo`), Apariencia (`apariencia`), cuestionario, Actualizar, Instalar la app y Privacidad.
+  - Sin botón flotante "+": se agrega desde Inicio o Gastos (en computadora, "Registrar gasto" del menú lateral). Los avisos abren la pantalla exacta (`sub` en `smartAlerts.ts`).
 - **Diseño compacto:**
   - En celular: barra de pestañas abajo.
   - En computadora (`lg`): menú lateral y contenido en 2 columnas.
@@ -134,4 +140,4 @@ npm run check    # tipos + lint + pruebas + build (debe pasar antes de cada push
 2. Ejecutar `supabase/delete_account.sql` en Supabase (SQL Editor) para que funcione "Borrar mi cuenta".
 3. Poner un correo de contacto/soporte en `public/privacidad.html` (Google y Apple lo piden).
 4. Borrar en Supabase los usuarios de prueba `prueba-lock-*` si aún existen.
-6. El README todavía describe la versión vieja ("Mis Finanzas", sin cuentas). Conviene actualizarlo.
+5. El README todavía describe la versión vieja ("Mis Finanzas", sin cuentas). Conviene actualizarlo.

@@ -15,7 +15,21 @@ export interface SmartAlert {
   title: string
   detail: string
   /** Pestaña donde se resuelve. */
-  tab: 'inicio' | 'gastos' | 'deudas' | 'plan'
+  tab: 'inicio' | 'gastos' | 'deudas' | 'plan' | 'ajustes'
+  /** Pantalla dentro de la pestaña (por ejemplo "metas" en Plan). */
+  sub?: string
+}
+
+/** Pantalla exacta que abre cada aviso. */
+const SUB: Record<string, { tab: SmartAlert['tab']; sub?: string }> = {
+  'cuotas-bajan': { tab: 'plan', sub: 'fondo' },
+  'meta-atrasada': { tab: 'plan', sub: 'metas' },
+  meta: { tab: 'plan', sub: 'metas' },
+  invertir: { tab: 'plan', sub: 'invertir' },
+  'riesgo-pais': { tab: 'plan', sub: 'invertir' },
+  bolsa: { tab: 'plan', sub: 'invertir' },
+  fed: { tab: 'plan', sub: 'invertir' },
+  datos: { tab: 'ajustes' },
 }
 
 export interface AlertInput {
@@ -141,5 +155,6 @@ export function buildSmartAlerts(a: AlertInput, fmt: (cents: number) => string):
   }
   if (ag.stale) out.push({ id: 'datos', tone: 'atento', title: 'Los datos del mercado están viejos', detail: 'Actualiza la app en Ajustes → Actualizar ahora.', tab: 'plan' })
 
+  for (const al of out) Object.assign(al, SUB[al.id] ?? {})
   return out.sort((x, y) => ORDER[x.tone] - ORDER[y.tone])
 }

@@ -112,7 +112,7 @@ export function answer(topic: Topic, ctx: ChatContext): Answer {
       return { text: `Si pagas las cuotas más el extra que tienes planeado, quedas libre de deudas en ${ctx.freedomText}. Cada dólar extra que pongas adelanta esa fecha.` }
     }
     case 'donde_gasto': {
-      if (s.spentCents === 0) return { text: 'Este mes todavía no registras gastos. Usa el botón + cada vez que gastes.' }
+      if (s.spentCents === 0) return { text: 'Este mes todavía no registras gastos. Toca “Agregar gasto” en Inicio cada vez que gastes.' }
       const top = [...CATEGORIES].sort((a, b) => s.byCategory[b] - s.byCategory[a])[0]
       const parts = CATEGORIES.filter((c) => s.byCategory[c] > 0).map((c) => `${CATEGORY_LABEL[c].toLowerCase()} ${formatMoney(s.byCategory[c])} (${formatPercent(s.byCategory[c] / s.spentCents)})`)
       return { text: `Donde más gastas es en ${CATEGORY_LABEL[top].toLowerCase()}. Este mes: ${parts.join(', ')}.` }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { db } from './db/schema'
 import { seedIfEmpty } from './db/seed'
 import { ensureMonth, ensureMonthsUpToNow } from './db/recurring'
@@ -9,7 +9,8 @@ import { BottomNav, SideNav, type Tab } from './components/BottomNav'
 import { Sheet } from './components/Sheet'
 import { ExpenseForm } from './components/ExpenseForm'
 import { Toaster } from './components/Toaster'
-import { LogoMark, PlusIcon } from './components/icons'
+import { NavContext, type Nav } from './components/navContext'
+import { LogoMark } from './components/icons'
 import { Inicio } from './pages/Inicio'
 import { Gastos } from './pages/Gastos'
 import { Deudas } from './pages/Deudas'
@@ -24,9 +25,15 @@ import { useLocked } from './security/lock'
 import { initialSync, NeedsAdoptChoice, startAutoSync, stopAutoSync } from './cloud/sync'
 
 const TABS: Tab[] = ['inicio', 'gastos', 'deudas', 'plan', 'ajustes']
-const tabFromHash = (): Tab => {
-  const h = window.location.hash.replace('#', '') as Tab
-  return TABS.includes(h) ? h : 'inicio'
+interface Route {
+  tab: Tab
+  sub: string | null
+}
+/** Lee la pestaña y la subpantalla de la dirección: #plan o #plan/metas. */
+const routeFromHash = (): Route => {
+  const [t, s] = window.location.hash.replace('#', '').split('/')
+  const tab = TABS.includes(t as Tab) ? (t as Tab) : 'inicio'
+  return { tab, sub: tab === t && s ? decodeURIComponent(s) : null }
 }
 
 let initFor: string | null | undefined
@@ -54,7 +61,10 @@ export default function App() {
   const [readyFor, setReadyFor] = useState<string | null | undefined>(undefined)
   const ready = readyFor !== undefined && readyFor === userId
   const [initError, setInitError] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab>(tabFromHash)
+  const [route, setRoute] = useState<Route>(routeFromHash)
+  const tab = route.tab
+  /** Dónde estabas en la pantalla principal de cada pestaña, para volver al mismo lugar. */
+  const scrollMemo = useRef<Partial<Record<Tab, number>>>({})
   const [month, setMonth] = useState<MonthKey>(currentMonthKey)
   const [adding, setAdding] = useState(false)
   const settings = useSettings()
@@ -101,16 +111,65 @@ export default function App() {
   }, [ready, month])
 
   useEffect(() => {
-    const onHash = () => setTab(tabFromHash())
+    const onHash = () => setRoute(routeFromHash())
     window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
+    window.addEventListener('popstate', onHash)
+    return () => {
+      window.removeEventListener('hashchange', onHash)
+      window.removeEventListener('popstate', onHash)
+    }
   }, [])
 
+  // Al volver de una subpantalla, regresa a donde estabas en el menú.
+  useEffect(() => {
+    if (route.sub !== null) return
+    const y = scrollMemo.current[route.tab]
+    if (y === undefined) return
+    const tab = route.tab
+    // La pantalla carga sus datos en un instante: espera a que tenga su alto antes de bajar (máx. 1 segundo).
+    let tries = 0
+    const t = setInterval(() => {
+      tries++
+      if (document.documentElement.scrollHeight >= y + window.innerHeight || tries >= 30) {
+        window.scrollTo({ top: y })
+        delete scrollMemo.current[tab]
+        clearInterval(t)
+      }
+    }, 33)
+    return () => clearInterval(t)
+  }, [route])
+
   const goTo = useCallback((t: Tab) => {
-    setTab(t)
+    delete scrollMemo.current[t]
+    setRoute({ tab: t, sub: null })
     if (window.location.hash !== `#${t}`) window.history.replaceState(null, '', `#${t}`)
     window.scrollTo({ top: 0 })
   }, [])
+
+  const nav = useMemo<Nav>(
+    () => ({
+      tab: route.tab,
+      sub: route.sub,
+      goTo,
+      open: (sub, t = route.tab) => {
+        if (route.sub === null) scrollMemo.current[t] = window.scrollY
+        const hash = `#${t}/${encodeURIComponent(sub)}`
+        // Desde una subpantalla se reemplaza: "Atrás" siempre vuelve al menú de la pestaña.
+        if (route.sub === null) window.history.pushState({ olivoSub: true }, '', hash)
+        else window.history.replaceState(window.history.state, '', hash)
+        setRoute({ tab: t, sub })
+        window.scrollTo({ top: 0 })
+      },
+      back: () => {
+        if ((window.history.state as { olivoSub?: boolean } | null)?.olivoSub) window.history.back()
+        else {
+          window.history.replaceState(null, '', `#${route.tab}`)
+          setRoute({ tab: route.tab, sub: null })
+        }
+      },
+    }),
+    [route, goTo],
+  )
 
   const closeAdd = useCallback(() => setAdding(false), [])
 
@@ -172,25 +231,17 @@ export default function App() {
   return (
     <>
       <Toaster />
-      <main className="mx-auto max-w-lg px-4 pt-safe pb-32 lg:ml-60 lg:max-w-none lg:px-10 lg:pt-8 lg:pb-12 xl:px-14">
+      <NavContext.Provider value={nav}>
+      <main className={`mx-auto max-w-lg px-4 pb-28 lg:ml-60 lg:max-w-none lg:px-10 lg:pt-8 lg:pb-12 xl:px-14 ${route.sub ? '' : 'pt-safe'}`}>
         <div className="lg:mx-auto lg:max-w-5xl">
-        {tab === 'inicio' && <Inicio settings={settings} month={month} onMonthChange={setMonth} goTo={goTo} />}
+        {tab === 'inicio' && <Inicio settings={settings} month={month} onMonthChange={setMonth} goTo={goTo} onAdd={() => setAdding(true)} />}
         {tab === 'gastos' && <Gastos settings={settings} month={month} onMonthChange={setMonth} />}
         {tab === 'deudas' && <Deudas settings={settings} />}
         {tab === 'plan' && <Plan settings={settings} />}
         {tab === 'ajustes' && <Ajustes settings={settings} />}
         </div>
       </main>
-
-      <button
-        type="button"
-        onClick={() => setAdding(true)}
-        aria-label="Registrar gasto"
-        className="fixed right-5 z-40 flex h-13 w-13 items-center justify-center rounded-full lg:hidden bg-accent text-white ring-4 ring-bg shadow-[0_10px_24px_-8px_rgba(86,101,42,0.6)] transition active:scale-95 dark:text-bg"
-        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 66px)' }}
-      >
-        <PlusIcon width={24} height={24} />
-      </button>
+      </NavContext.Provider>
 
       <BottomNav tab={tab} onChange={goTo} />
       <SideNav tab={tab} onChange={goTo} onAdd={() => setAdding(true)} />

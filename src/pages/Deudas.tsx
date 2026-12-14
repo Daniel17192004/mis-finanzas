@@ -19,10 +19,13 @@ import { Sheet } from '../components/Sheet'
 import { DebtForm, PaymentForm } from '../components/DebtForms'
 import { Installments } from '../components/Installments'
 import { useMonthData } from '../hooks/data'
-import { installmentStatus } from '../lib/installments'
+import { freeOfInstallmentsMonth, installmentStatus } from '../lib/installments'
+import { debtOverview } from '../lib/summary'
+import { MenuGroup, MenuRow, SubPage } from '../components/nav'
+import { useNav } from '../components/navContext'
 import { Button, Card, EmptyState, Field, MoneyInput, PageHeader, ProgressBar, SectionTitle, Segmented, Stat } from '../components/ui'
 import { showToast, toastError } from '../components/toast'
-import { AlertOctagon, CheckCircle, FlagIcon, TargetIcon } from '../components/icons'
+import { AlertOctagon, CardIcon, CheckCircle, FlagIcon, PlusIcon, TargetIcon } from '../components/icons'
 
 const rateText = (r: number) => `${String(r).replace('.', ',')} %`
 
@@ -261,39 +264,99 @@ function Simulator({ debts, settings }: { debts: Debt[]; settings: Settings }) {
 }
 
 export function Deudas({ settings }: { settings: Settings }) {
+  const nav = useNav()
   const debts = useLiveQuery(() => db.debts.toArray(), [])
   const [sheet, setSheet] = useState<{ type: 'new' } | { type: 'edit' | 'pay'; debt: Debt } | null>(null)
   const monthData = useMonthData(currentMonthKey(), settings)
-  const installmentsPending = useLiveQuery(
-    async () => (await db.installments.toArray()).reduce((a, p) => a + installmentStatus(p, currentMonthKey()).remainingCents, 0),
-    [],
-  )
+  const inst = useLiveQuery(async () => {
+    const list = await db.installments.toArray()
+    const month = currentMonthKey()
+    return {
+      pending: list.reduce((a, p) => a + installmentStatus(p, month).remainingCents, 0),
+      active: list.filter((p) => !installmentStatus(p, month).done).length,
+      free: freeOfInstallmentsMonth(list, month),
+    }
+  }, [])
   if (!debts) return null
   const active = debts.filter((d) => d.balanceCents > 0)
   const total = active.reduce((a, d) => a + d.balanceCents, 0)
   const minTotal = active.reduce((a, d) => a + d.minPaymentCents, 0)
   const sorted = [...debts].sort((a, b) => (a.balanceCents > 0 ? 0 : 1) - (b.balanceCents > 0 ? 0 : 1) || b.annualRatePct - a.annualRatePct)
+  const overview = debtOverview(debts.map((d) => ({ ...d, id: d.id! })), settings.debtExtraCents, currentMonthKey())
+
+  if (nav.sub === 'diferidos') {
+    return (
+      <SubPage title="Compras diferidas" subtitle="Lo que compraste en cuotas con tarjeta o en almacenes, y cuánto de tus próximos meses ya está comprometido.">
+        <Installments netCents={monthData?.summary.netCents ?? 0} />
+      </SubPage>
+    )
+  }
+  if (nav.sub === 'plan') {
+    return (
+      <SubPage title="Tu plan para salir" subtitle="Cuál deuda atacar primero, cuándo quedas libre y cuánto ahorras pagando un poco más.">
+        {active.length > 0 ? (
+          <Simulator key={settings.debtExtraCents} debts={debts} settings={settings} />
+        ) : (
+          <EmptyState title="No tienes deudas activas" icon={<CheckCircle width={24} height={24} />}>
+            Cuando registres una deuda, aquí verás tu plan para pagarla.
+          </EmptyState>
+        )}
+      </SubPage>
+    )
+  }
 
   return (
     <div className="page">
-      <PageHeader title="Deudas" subtitle="Tu plan para quedar libre" action={<Button onClick={() => setSheet({ type: 'new' })}>+ Deuda</Button>} />
+      <PageHeader title="Deudas" subtitle="Tu plan para quedar libre" action={
+          <Button variant="secondary" className="min-h-10 shrink-0 rounded-full px-3.5 py-2 text-sm whitespace-nowrap" onClick={() => setSheet({ type: 'new' })}>
+            <PlusIcon width={17} height={17} />
+            Deuda
+          </Button>
+        } />
 
-      <section className="hero-glow span-all rounded-[22px] p-4.5 text-hero-ink">
-        <p className="text-sm font-semibold text-hero-muted">Total que debes</p>
-        <p className="num mt-1 text-[36px] leading-none font-extrabold tracking-tight">{formatMoney(total)}</p>
-        {active.length > 0 ? (
-          <p className="num mt-3 text-sm text-hero-muted">
-            {active.length} {active.length === 1 ? 'deuda activa' : 'deudas activas'} · cuotas mínimas {formatMoney(minTotal)} al mes
-          </p>
-        ) : (
-          <p className="mt-3 text-sm text-hero-muted">Sin deudas activas.</p>
-        )}
-        {(installmentsPending ?? 0) > 0 && (
-          <p className="num mt-1 text-sm text-hero-muted">+ {formatMoney(installmentsPending ?? 0)} en compras diferidas por pagar</p>
-        )}
+      <section className="hero-glow animate-rise span-all rounded-[24px] p-5 text-hero-ink">
+        <p className="text-[13px] font-semibold text-hero-muted">Total que debes</p>
+        <p className="num mt-1.5 text-[38px] leading-none font-extrabold tracking-tight">{formatMoney(total)}</p>
+        <div className="mt-4 grid grid-cols-2 gap-4 border-t border-white/10 pt-3.5">
+          <div>
+            <p className="text-[11.5px] font-semibold text-hero-muted">Cuotas mínimas</p>
+            <p className="num mt-0.5 text-lg font-extrabold">{formatMoney(minTotal)}<span className="text-xs font-semibold text-hero-muted"> /mes</span></p>
+          </div>
+          <div>
+            <p className="text-[11.5px] font-semibold text-hero-muted">Diferidos por pagar</p>
+            <p className="num mt-0.5 text-lg font-extrabold">{formatMoney(inst?.pending ?? 0)}</p>
+          </div>
+        </div>
       </section>
 
-      <Installments netCents={monthData?.summary.netCents ?? 0} />
+      <MenuGroup>
+        <MenuRow
+          icon={TargetIcon}
+          tone="olive"
+          title="Tu plan para salir"
+          detail={
+            active.length === 0
+              ? 'Sin deudas activas'
+              : overview.freedomMonth
+                ? `Libre en ${monthLabel(overview.freedomMonth)} · ${STRATEGY_LABEL[overview.strategy]}`
+                : 'Con estos pagos no terminas: revísalo'
+          }
+          valueTone={active.length > 0 && !overview.freedomMonth ? 'bad' : undefined}
+          onClick={() => nav.open('plan')}
+        />
+        <MenuRow
+          icon={CardIcon}
+          tone="wine"
+          title="Compras diferidas"
+          detail={
+            inst && inst.active > 0
+              ? `${inst.active} ${inst.active === 1 ? 'compra' : 'compras'} en cuotas${inst.free ? ` · libre en ${monthLabel(inst.free)}` : ''}`
+              : 'Registra lo que compraste a 3, 6 o 12 meses'
+          }
+          value={inst && inst.pending > 0 ? formatMoney(inst.pending) : undefined}
+          onClick={() => nav.open('diferidos')}
+        />
+      </MenuGroup>
 
       {debts.length === 0 ? (
         <EmptyState title="Todavía no registras deudas" icon={<FlagIcon width={24} height={24} />}>
@@ -301,7 +364,7 @@ export function Deudas({ settings }: { settings: Settings }) {
         </EmptyState>
       ) : (
         <>
-          {active.length > 0 && <Simulator key={settings.debtExtraCents} debts={debts} settings={settings} />}
+          <p className="eyebrow span-all mt-1 px-1">Tus deudas</p>
           {active.length === 0 && (
             <Card className="text-center">
               <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-accent">

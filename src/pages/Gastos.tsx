@@ -1,6 +1,4 @@
 import { useState } from 'react'
-import { consumeGmailOpenFlag } from '../cloud/gmail'
-import { GmailImport } from '../components/GmailImport'
 import { detailSummary } from '../lib/bankEmails'
 import { matchesSearch } from '../lib/insights'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -17,19 +15,21 @@ import { CAT_STYLE } from '../components/catStyle'
 import { Button, Card, EmptyState, ListRow, PageHeader, SectionTitle } from '../components/ui'
 import { resumeRecurring } from '../db/actions'
 import { showToast, toastError } from '../components/toast'
-import { MailIcon, WalletIcon } from '../components/icons'
+import { CalendarIcon, PlusIcon, WalletIcon } from '../components/icons'
+import { MenuGroup, MenuRow, SubPage } from '../components/nav'
+import { useNav } from '../components/navContext'
 
 type Filter = 'todas' | Category
 
 export function Gastos({ settings, month, onMonthChange }: { settings: Settings; month: MonthKey; onMonthChange: (m: MonthKey) => void }) {
+  const nav = useNav()
   const data = useMonthData(month, settings)
   const recurring = useLiveQuery(() => db.recurring.toArray(), [])
   const [filter, setFilter] = useState<Filter>('todas')
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<Expense | null>(null)
   const [recEditing, setRecEditing] = useState<RecurringExpense | 'new' | null>(null)
-  // Al volver de dar permiso en Google, la importación se abre sola.
-  const [importing, setImporting] = useState(consumeGmailOpenFlag)
+  const [adding, setAdding] = useState(false)
 
   if (!data) return null
   const searchText = (e: Expense) =>
@@ -42,20 +42,105 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
   const paused = (recurring ?? []).filter((r) => !r.active)
   const fixedTotal = active.reduce((a, r) => a + r.amountCents, 0)
 
+  const sheets = (
+    <>
+      {editing && (
+        <Sheet title="Editar gasto" onClose={() => setEditing(null)}>
+          <ExpenseForm key={editing.id} expense={editing} onDone={() => setEditing(null)} />
+        </Sheet>
+      )}
+      {adding && (
+        <Sheet title="Nuevo gasto" onClose={() => setAdding(false)}>
+          <ExpenseForm onDone={() => setAdding(false)} />
+        </Sheet>
+      )}
+      {recEditing && (
+        <Sheet title={recEditing === 'new' ? 'Nuevo gasto fijo' : 'Editar gasto fijo'} onClose={() => setRecEditing(null)}>
+          <RecurringForm
+            key={recEditing === 'new' ? 'new' : recEditing.id}
+            item={recEditing === 'new' ? undefined : recEditing}
+            currentMonth={currentMonthKey()}
+            onDone={() => setRecEditing(null)}
+          />
+        </Sheet>
+      )}
+    </>
+  )
+
+  if (nav.sub === 'fijos') {
+    return (
+      <SubPage title="Gastos fijos" subtitle="Arriendo, internet, plan del celular: se registran solos cada mes en su día.">
+        <Card>
+          <SectionTitle
+            action={
+              <Button variant="secondary" className="min-h-9 rounded-full px-3.5 py-1.5 text-sm" onClick={() => setRecEditing('new')}>
+                + Agregar
+              </Button>
+            }
+          >
+            Total al mes: <span className="num">{formatMoney(fixedTotal)}</span>
+          </SectionTitle>
+          {active.length === 0 ? (
+            <p className="text-sm text-muted">No tienes gastos fijos.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {active.map((r) => (
+                <li key={r.id}>
+                  <button type="button" onClick={() => setRecEditing(r)} className="flex w-full items-center gap-3 py-2.5 text-left">
+                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${CAT_STYLE[r.category].dot}`} aria-hidden />
+                    <span className="flex-1">
+                      <span className="block font-medium">{r.concept}</span>
+                      <span className="text-xs text-muted">
+                        Día {r.day} · {CATEGORY_SINGULAR[r.category]}
+                      </span>
+                    </span>
+                    <span className="num font-semibold">{formatMoney(r.amountCents)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {paused.length > 0 && (
+            <div className="mt-3 border-t border-line pt-3">
+              <p className="mb-2 text-xs font-bold text-muted">Pausados</p>
+              <ul className="space-y-2">
+                {paused.map((p) => (
+                  <li key={p.id} className="flex items-center justify-between gap-2 text-sm text-muted">
+                    <span>
+                      {p.concept} · <span className="num">{formatMoney(p.amountCents)}</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="font-semibold text-accent"
+                      onClick={() =>
+                        resumeRecurring(db, p.id!)
+                          .then(() => showToast('Se repetirá desde el próximo mes'))
+                          .catch(toastError)
+                      }
+                    >
+                      Reactivar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Card>
+
+        {sheets}
+      </SubPage>
+    )
+  }
+
   return (
     <div className="page page-single">
       <PageHeader
         title="Gastos"
         subtitle="Todo lo que sale de tu bolsillo"
         action={
-          <Button
-            variant="secondary"
-            className="min-h-10 shrink-0 rounded-full px-3.5 py-2 text-sm whitespace-nowrap"
-            onClick={() => setImporting(true)}
-            aria-label="Importar de Gmail"
-          >
-            <MailIcon width={18} height={18} />
-            Gmail
+          <Button variant="secondary" className="min-h-10 shrink-0 rounded-full px-3.5 py-2 text-sm whitespace-nowrap" onClick={() => setAdding(true)}>
+            <PlusIcon width={17} height={17} />
+            Agregar
           </Button>
         }
       />
@@ -70,6 +155,17 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
           {list.length} {list.length === 1 ? 'gasto' : 'gastos'}
         </p>
       </Card>
+
+      <MenuGroup>
+        <MenuRow
+          icon={CalendarIcon}
+          tone="ink"
+          title="Gastos fijos"
+          detail={active.length > 0 ? `${active.length} al mes · se registran solos` : 'Arriendo, internet, plan del celular…'}
+          value={active.length > 0 ? formatMoney(fixedTotal) : undefined}
+          onClick={() => nav.open('fijos')}
+        />
+      </MenuGroup>
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Filtrar por categoría">
         {(['todas', ...CATEGORIES] as Filter[]).map((f) => {
@@ -108,7 +204,7 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
             No hay gastos con “{query.trim()}” en este mes.
           </EmptyState>
         ) : (
-          <EmptyState title="No hay gastos aquí" icon={<WalletIcon width={24} height={24} />}>Toca el botón + para registrar uno.</EmptyState>
+          <EmptyState title="No hay gastos aquí" icon={<WalletIcon width={24} height={24} />}>Toca “Agregar” arriba para registrar uno.</EmptyState>
         )
       ) : (
         <div className="space-y-4">
@@ -137,86 +233,7 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
         </div>
       )}
 
-      <Card>
-        <SectionTitle
-          action={
-            <Button variant="secondary" className="min-h-9 rounded-full px-3.5 py-1.5 text-sm" onClick={() => setRecEditing('new')}>
-              + Agregar
-            </Button>
-          }
-        >
-          Gastos fijos
-        </SectionTitle>
-        <p className="mb-3 text-sm text-muted">
-          Se registran solos cada mes. Total: <strong className="num text-ink">{formatMoney(fixedTotal)}</strong>
-        </p>
-        {active.length === 0 ? (
-          <p className="text-sm text-muted">No tienes gastos fijos.</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {active.map((r) => (
-              <li key={r.id}>
-                <button type="button" onClick={() => setRecEditing(r)} className="flex w-full items-center gap-3 py-2.5 text-left">
-                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${CAT_STYLE[r.category].dot}`} aria-hidden />
-                  <span className="flex-1">
-                    <span className="block font-medium">{r.concept}</span>
-                    <span className="text-xs text-muted">
-                      Día {r.day} · {CATEGORY_SINGULAR[r.category]}
-                    </span>
-                  </span>
-                  <span className="num font-semibold">{formatMoney(r.amountCents)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {paused.length > 0 && (
-          <div className="mt-3 border-t border-line pt-3">
-            <p className="mb-2 text-xs font-bold text-muted">Pausados</p>
-            <ul className="space-y-2">
-              {paused.map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-2 text-sm text-muted">
-                  <span>
-                    {p.concept} · <span className="num">{formatMoney(p.amountCents)}</span>
-                  </span>
-                  <button
-                    type="button"
-                    className="font-semibold text-accent"
-                    onClick={() =>
-                      resumeRecurring(db, p.id!)
-                        .then(() => showToast('Se repetirá desde el próximo mes'))
-                        .catch(toastError)
-                    }
-                  >
-                    Reactivar
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </Card>
-
-      {editing && (
-        <Sheet title="Editar gasto" onClose={() => setEditing(null)}>
-          <ExpenseForm key={editing.id} expense={editing} onDone={() => setEditing(null)} />
-        </Sheet>
-      )}
-      {importing && (
-        <Sheet title="Importar de Gmail" onClose={() => setImporting(false)}>
-          <GmailImport settings={settings} onDone={() => setImporting(false)} />
-        </Sheet>
-      )}
-      {recEditing && (
-        <Sheet title={recEditing === 'new' ? 'Nuevo gasto fijo' : 'Editar gasto fijo'} onClose={() => setRecEditing(null)}>
-          <RecurringForm
-            key={recEditing === 'new' ? 'new' : recEditing.id}
-            item={recEditing === 'new' ? undefined : recEditing}
-            currentMonth={currentMonthKey()}
-            onDone={() => setRecEditing(null)}
-          />
-        </Sheet>
-      )}
+      {sheets}
     </div>
   )
 }
