@@ -119,12 +119,21 @@ export const WalletIcon = (p: P) => (
 
 /** Logo de la app: barras ascendentes con flecha. */
 export const LogoMark = (p: P) => (
-  <svg viewBox="0 0 64 64" width={48} height={48} aria-hidden {...p}>
-    <rect width="64" height="64" rx="16" fill="#151513" />
-    <rect x="13" y="37" width="9" height="14" rx="2.5" fill="#e9e5d9" />
-    <rect x="27.5" y="29" width="9" height="22" rx="2.5" fill="#9b2c3d" />
-    <rect x="42" y="20" width="9" height="31" rx="2.5" fill="#7f9139" />
-    <path d="M13 29 L26 20 L35 24 L49 13" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M43 12.5 L49.5 12.5 L49.5 19" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+  <svg viewBox="0 0 512 512" width={48} height={48} aria-hidden {...p}>
+      <defs>
+        <linearGradient id="olv-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#23231f" /><stop offset="1" stopColor="#0b0b0a" /></linearGradient>
+        <linearGradient id="olv-ring" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stopColor="#c24a5e" /><stop offset="0.5" stopColor="#9b2c3d" /><stop offset="1" stopColor="#5a1420" /></linearGradient>
+        <linearGradient id="olv-lf" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#6c7e2c" /><stop offset="1" stopColor="#b7c77c" /></linearGradient>
+        <linearGradient id="olv-lf2" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#4f5e1d" /><stop offset="1" stopColor="#8ea24a" /></linearGradient>
+      </defs>
+      <rect width="512" height="512" rx="116" fill="url(#olv-bg)" />
+      <g transform="translate(25.6 25.6) scale(0.9)">
+        <ellipse cx="246" cy="292" rx="122" ry="138" transform="rotate(-14 246 292)" fill="none" stroke="url(#olv-ring)" strokeWidth="66" />
+        <path d="M168 232 C 178 200 200 178 226 166" fill="none" stroke="#fff" strokeOpacity=".5" strokeWidth="16" strokeLinecap="round" />
+        <path d="M290 160 C 306 128 330 104 362 86" fill="none" stroke="#f4f1e8" strokeWidth="16" strokeLinecap="round" />
+        <path d="M330 104 C 360 54 424 40 460 56 C 444 98 388 130 330 104 Z" fill="url(#olv-lf)" />
+        <path d="M332 104 C 372 86 414 70 452 60" fill="none" stroke="#1a1a17" strokeOpacity=".35" strokeWidth="5" strokeLinecap="round" />
+        <path d="M312 128 C 312 84 280 50 246 40 C 236 76 262 116 312 128 Z" fill="url(#olv-lf2)" />
+      </g>
   </svg>
 )

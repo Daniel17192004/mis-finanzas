@@ -119,7 +119,7 @@ export function Ajustes({ settings }: { settings: Settings }) {
       </Card>
 
       <p className="px-2 pb-4 text-center text-xs text-faint">
-        Mis Finanzas · {cloudEnabled ? 'Tus datos se guardan en tu cuenta y funcionan sin internet.' : 'Sin cuentas ni servidores: nada sale de tu teléfono.'}
+        Olivo · {cloudEnabled ? 'Tus datos se guardan en tu cuenta y funcionan sin internet.' : 'Sin cuentas ni servidores: nada sale de tu teléfono.'}
       </p>
     </div>
   )

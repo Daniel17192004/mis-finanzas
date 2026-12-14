@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Paleta "Mis Finanzas": blanco, verde olivo, borgoña y negro.
+ * Paleta "Olivo": blanco, verde olivo, borgoña y negro.
  * Todo color de la interfaz sale de estas variables, así el modo claro
  * y el oscuro se mantienen coherentes.
  */

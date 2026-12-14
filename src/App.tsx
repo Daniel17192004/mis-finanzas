@@ -155,7 +155,7 @@ export default function App() {
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-4" aria-busy="true">
         <LogoMark width={64} height={64} className="animate-fade rounded-2xl shadow-xl" />
-        <p className="text-sm font-semibold text-muted">Mis Finanzas</p>
+        <p className="text-sm font-semibold text-muted">Olivo</p>
       </main>
     )
   }

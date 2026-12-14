@@ -49,7 +49,7 @@ export function LockScreen() {
       if (cfg) await verifyBiometric(cfg.credId)
       else {
         // Primera vez: activa Face ID en este teléfono (el iPhone lee tu cara para confirmarlo).
-        const credId = await enrollBiometric(username || 'Mis Finanzas')
+        const credId = await enrollBiometric(username || 'Olivo')
         setLockConfig({ credId })
       }
       unlockApp()
@@ -98,7 +98,7 @@ export function LockScreen() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center px-6 pt-safe pb-[max(env(safe-area-inset-bottom),1.5rem)] text-center">
       <LogoMark width={64} height={64} className="rounded-2xl shadow-xl" />
-      <h1 className="mt-6 text-[26px] font-extrabold tracking-tight">Mis Finanzas está bloqueada</h1>
+      <h1 className="mt-6 text-[26px] font-extrabold tracking-tight">Olivo está bloqueada</h1>
       <p className="mt-2 text-[15px] text-muted">
         {username ? <>Hola, <b className="text-ink">{username}</b>. </> : null}
         {usePassword ? 'Escribe tu contraseña para ver tus datos.' : 'Usa Face ID para ver tus datos.'}

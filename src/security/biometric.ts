@@ -16,7 +16,7 @@ export async function enrollBiometric(label: string): Promise<string> {
   const cred = (await navigator.credentials.create({
     publicKey: {
       challenge: random(32),
-      rp: { name: 'Mis Finanzas' },
+      rp: { name: 'Olivo' },
       user: { id: random(16), name: label, displayName: label },
       pubKeyCredParams: [
         { type: 'public-key', alg: -7 },

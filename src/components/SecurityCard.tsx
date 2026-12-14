@@ -30,7 +30,7 @@ export function SecurityCard({ label }: { label: string }) {
         setLockConfig(null)
         showToast('Bloqueo con Face ID desactivado')
       } else {
-        const credId = await enrollBiometric(label || 'Mis Finanzas')
+        const credId = await enrollBiometric(label || 'Olivo')
         setLockConfig({ credId })
         showToast('Listo: la app pedirá Face ID al abrirla')
       }

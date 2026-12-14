@@ -43,7 +43,7 @@ export function SideNav({ tab, onChange, onAdd }: { tab: Tab; onChange: (t: Tab)
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface px-4 py-6 lg:flex">
       <div className="mb-8 flex items-center gap-3 px-2">
         <LogoMark width={36} height={36} className="rounded-xl" />
-        <span className="text-lg font-extrabold tracking-tight">Mis Finanzas</span>
+        <span className="text-lg font-extrabold tracking-tight">Olivo</span>
       </div>
       <button
         type="button"

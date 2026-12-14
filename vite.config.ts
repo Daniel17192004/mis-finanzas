@@ -14,8 +14,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Mis Finanzas',
-        short_name: 'Finanzas',
+        name: 'Olivo · Tu dinero en paz',
+        short_name: 'Olivo',
         description: 'Tu presupuesto, gastos y plan para salir de deudas. Todo se guarda en tu teléfono.',
         lang: 'es-EC',
         start_url: './',
@@ -27,7 +27,7 @@ export default defineConfig({
         icons: [
           { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

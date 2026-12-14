@@ -25,7 +25,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 /** Revisa que el archivo sea un respaldo válido de esta app. Devuelve el error en español o null. */
 export function validateBackup(raw: unknown): string | null {
   if (!isObj(raw)) return 'El archivo no es un respaldo válido.'
-  if (raw.app !== BACKUP_APP) return 'Este archivo no es un respaldo de Mis Finanzas.'
+  if (raw.app !== BACKUP_APP) return 'Este archivo no es un respaldo de Olivo.'
   if (typeof raw.version !== 'number' || raw.version > BACKUP_VERSION) {
     return 'El respaldo es de una versión más nueva de la app. Actualiza la app e inténtalo de nuevo.'
   }

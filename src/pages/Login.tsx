@@ -54,8 +54,8 @@ export function Login() {
           <InstallBanner />
         </div>
         <LogoMark width={60} height={60} className="rounded-2xl shadow-xl" />
-        <h1 className="mt-6 text-[32px] leading-tight font-extrabold tracking-tight">Mis Finanzas</h1>
-        <p className="mt-2 text-[15px] text-muted">Tu asesor financiero personal. Tus datos se guardan en tu cuenta y en tu teléfono.</p>
+        <h1 className="mt-6 text-[32px] leading-tight font-extrabold tracking-tight">Olivo</h1>
+        <p className="mt-2 text-[15px] text-muted">Tu dinero en paz. Tu asesor financiero personal, con tus datos guardados en tu cuenta y en tu teléfono.</p>
 
         <div className="mt-8">
           <Segmented

@@ -60,7 +60,7 @@ export function InstallSteps({ context }: { context: InstallContext }) {
         items={[
           <>En Chrome, toca el menú <Key>⋮</Key> arriba a la derecha.</>,
           <>Toca <b>“Instalar app”</b> o <b>“Agregar a pantalla principal”</b>.</>,
-          <>Confirma con <b>“Instalar”</b>. Ábrela desde el ícono <b>Finanzas</b>.</>,
+          <>Confirma con <b>“Instalar”</b>. Ábrela desde el ícono <b>Olivo</b>.</>,
         ]}
       />
     )
@@ -74,7 +74,7 @@ export function InstallSteps({ context }: { context: InstallContext }) {
         <>Toca el botón <b>Compartir</b> <Key><ShareGlyph /></Key> en la barra de Safari. Si no lo ves, toca primero <Key><Dots /></Key> y luego <b>Compartir</b>.</>,
         <>Desliza hacia abajo y toca <Key><PlusSquare /> Agregar a inicio</Key>.</>,
         <>Si aparece <b>“Abrir como app web”</b>, déjalo activado. Toca <b>“Agregar”</b> arriba a la derecha.</>,
-        <>Listo: busca el ícono <b>Finanzas</b> en tu pantalla de inicio y ábrela siempre desde ahí.</>,
+        <>Listo: busca el ícono <b>Olivo</b> en tu pantalla de inicio y ábrela siempre desde ahí.</>,
       ]}
     />
   )

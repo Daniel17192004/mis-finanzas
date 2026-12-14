@@ -227,7 +227,7 @@ describe('respaldo', () => {
     await other.delete()
   })
   it('rechaza archivos que no son respaldos', async () => {
-    expect(validateBackup({ hola: 1 })).toBe('Este archivo no es un respaldo de Mis Finanzas.')
+    expect(validateBackup({ hola: 1 })).toBe('Este archivo no es un respaldo de Olivo.')
     expect(validateBackup('texto')).toBe('El archivo no es un respaldo válido.')
     expect(validateBackup({ app: 'mis-finanzas', version: 99, data: {} })).toMatch(/versión más nueva/)
     expect(validateBackup({ app: 'mis-finanzas', version: 1, data: { settings: [] } })).toMatch(/configuración/)

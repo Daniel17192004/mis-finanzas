@@ -1,8 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#151513"/>
-  <rect x="104" y="296" width="72" height="112" rx="20" fill="#e9e5d9"/>
-  <rect x="220" y="232" width="72" height="176" rx="20" fill="#9b2c3d"/>
-  <rect x="336" y="160" width="72" height="248" rx="20" fill="#7f9139"/>
-  <path d="M104 232 L208 160 L280 192 L392 104" fill="none" stroke="#ffffff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M344 100 L396 100 L396 152" fill="none" stroke="#ffffff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="olv-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#23231f"/><stop offset="1" stop-color="#0b0b0a"/></linearGradient>
+    <linearGradient id="olv-ring" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#c24a5e"/><stop offset="0.5" stop-color="#9b2c3d"/><stop offset="1" stop-color="#5a1420"/></linearGradient>
+    <linearGradient id="olv-lf" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#6c7e2c"/><stop offset="1" stop-color="#b7c77c"/></linearGradient>
+    <linearGradient id="olv-lf2" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#4f5e1d"/><stop offset="1" stop-color="#8ea24a"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#olv-bg)"/>
+  <g transform="translate(25.6 25.6) scale(0.9)">
+    <ellipse cx="246" cy="292" rx="122" ry="138" transform="rotate(-14 246 292)" fill="none" stroke="url(#olv-ring)" stroke-width="66"/>
+    <path d="M168 232 C 178 200 200 178 226 166" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="16" stroke-linecap="round"/>
+    <path d="M290 160 C 306 128 330 104 362 86" fill="none" stroke="#f4f1e8" stroke-width="16" stroke-linecap="round"/>
+    <path d="M330 104 C 360 54 424 40 460 56 C 444 98 388 130 330 104 Z" fill="url(#olv-lf)"/>
+    <path d="M332 104 C 372 86 414 70 452 60" fill="none" stroke="#1a1a17" stroke-opacity=".35" stroke-width="5" stroke-linecap="round"/>
+    <path d="M312 128 C 312 84 280 50 246 40 C 236 76 262 116 312 128 Z" fill="url(#olv-lf2)"/>
+  </g>
 </svg>
