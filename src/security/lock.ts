@@ -32,8 +32,21 @@ export function lockEnabled(): boolean {
   return getLockConfig() !== null || (hasSession() && autolockOn())
 }
 
+/**
+ * Al volver de dar permiso a Gmail la app se recarga. Si la persona salió a Google
+ * con la app ya desbloqueada (hace menos de 10 minutos) y la dirección trae la
+ * respuesta de Google, no se le vuelve a pedir Face ID. La marca es de un solo uso.
+ */
+function returningFromGmail(): boolean {
+  if (typeof localStorage === 'undefined') return false
+  const at = Number(localStorage.getItem('olivo-gmail-pass'))
+  localStorage.removeItem('olivo-gmail-pass')
+  const fromGoogle = /(^|&)(access_token|error)=/.test(window.location.hash.slice(1))
+  return fromGoogle && at > 0 && Date.now() - at < 10 * 60 * 1000
+}
+
 // Al abrir la app (después de cerrarla por completo) empieza bloqueada.
-let locked = typeof localStorage !== 'undefined' && lockEnabled()
+let locked = typeof localStorage !== 'undefined' && lockEnabled() && !returningFromGmail()
 let version = 0
 const listeners = new Set<() => void>()
 const emit = () => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { db, type Settings } from '../db/schema'
 import { saveGmailImport, type GmailImportItem } from '../db/actions'
-import { connectGmail, fetchBankEmails, gmailConfigured, GmailAuthError, hasGmailToken, isIosHomeScreenApp, type FoundEmail } from '../cloud/gmail'
+import { connectGmail, fetchBankEmails, gmailConfigured, GmailAuthError, hasGmailToken, type FoundEmail } from '../cloud/gmail'
 import { markOwnTransfers, MOVEMENT_LABEL, suggestCategory, suggestConcept, type BankMovement } from '../lib/bankEmails'
 import { centsToInput, formatMoney } from '../lib/money'
 import { monthLabel, shortDate } from '../lib/months'
@@ -168,10 +168,6 @@ export function GmailImport({ settings, onDone }: { settings: Settings; onDone: 
         </Button>
       </div>
     )
-  }
-
-  if (phase.name === 'connect' && isIosHomeScreenApp()) {
-    return <SafariGuide />
   }
 
   if (phase.name === 'connect') {
@@ -353,35 +349,6 @@ function RowView({ row, onChange }: { row: Row; onChange: (p: Partial<Row>) => v
           <p className="text-xs text-muted">Márcalo si no vas a registrar en qué gastas ese efectivo.</p>
         )}
       </div>
-    </div>
-  )
-}
-
-/** En la app instalada del iPhone, Google no puede devolver el permiso: hay que hacerlo desde Safari. */
-function SafariGuide() {
-  const link = 'https://olivoapp.github.io/#gastos'
-  return (
-    <div className="space-y-4 text-sm text-ink-2">
-      <p>
-        En la app instalada del iPhone, Apple no deja que Google le devuelva el permiso a Olivo. Hazlo desde <strong>Safari</strong>:
-      </p>
-      <ol className="list-decimal space-y-1.5 pl-5">
-        <li>Copia el link con el botón de abajo.</li>
-        <li>Abre Safari, pégalo y entra con tu usuario de Olivo.</li>
-        <li>Toca Gmail, conecta e importa.</li>
-      </ol>
-      <p className="text-muted">Lo que importes en Safari se guarda en tu cuenta y aparece aquí solo.</p>
-      <Button
-        className="w-full"
-        onClick={() =>
-          navigator.clipboard
-            .writeText(link)
-            .then(() => showToast('Link copiado. Pégalo en Safari.'))
-            .catch(() => showToast(link, 'info'))
-        }
-      >
-        Copiar link para Safari
-      </Button>
     </div>
   )
 }

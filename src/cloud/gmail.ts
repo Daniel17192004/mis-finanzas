@@ -30,6 +30,8 @@ function redirectUri(): string {
 }
 
 const RESULT_KEY = 'olivo-gmail-result'
+/** Marca de "salí a Google con la app desbloqueada" (un solo uso, 10 minutos). */
+export const GMAIL_PASS_KEY = 'olivo-gmail-pass'
 const CHANNEL = 'olivo-gmail'
 
 function authUrl(state: string): string {
@@ -44,7 +46,7 @@ function authUrl(state: string): string {
   return `https://accounts.google.com/o/oauth2/v2/auth?${params}`
 }
 
-/** App instalada en la pantalla de inicio del iPhone: ahí Google no puede devolver el permiso a Olivo. */
+/** App instalada en la pantalla de inicio del iPhone. */
 export function isIosHomeScreenApp(): boolean {
   return (navigator as Navigator & { standalone?: boolean }).standalone === true
 }
@@ -57,13 +59,20 @@ export function isIosHomeScreenApp(): boolean {
 export function connectGmail(): Promise<void> {
   const id = crypto.randomUUID()
   localStorage.removeItem(RESULT_KEY)
+  const goInPage = () => {
+    // Misma ventana: Google se abre dentro de Olivo y vuelve a Olivo con el permiso.
+    // Al volver no se pide Face ID otra vez (ver GMAIL_PASS_KEY en security/lock.ts).
+    localStorage.setItem(STATE_KEY, id)
+    localStorage.setItem(GMAIL_PASS_KEY, String(Date.now()))
+    window.location.assign(authUrl(id))
+    return new Promise<void>(() => {})
+  }
+  // En la app instalada del iPhone una ventana aparte se abre en Safari (otra memoria):
+  // ahí se usa la misma ventana, que sí vuelve a la app.
+  if (isIosHomeScreenApp()) return goInPage()
   localStorage.setItem(STATE_KEY, `${id}.p`)
   const popup = window.open(authUrl(`${id}.p`), 'olivo-gmail', 'popup,width=480,height=680')
-  if (!popup) {
-    localStorage.setItem(STATE_KEY, id)
-    window.location.assign(authUrl(id))
-    return new Promise(() => {})
-  }
+  if (!popup) return goInPage()
   return new Promise((resolve, reject) => {
     const bc = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL) : null
     const finish = () => {
