@@ -14,6 +14,12 @@ describe('instalar en el inicio', () => {
   })
   it('Android y computadora', () => {
     expect(detectInstallContext('Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/130.0 Mobile Safari/537.36', false)).toBe('android')
-    expect(detectInstallContext('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0', false)).toBe('escritorio')
+    expect(detectInstallContext('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36', false)).toBe('pc-chrome')
+  })
+  it('navegadores de computadora', () => {
+    expect(detectInstallContext('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 Edg/130.0', false)).toBe('pc-edge')
+    expect(detectInstallContext('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15', false, 0)).toBe('mac-safari')
+    expect(detectInstallContext('Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0', false)).toBe('pc-otro')
+    expect(detectInstallContext('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36', false)).toBe('pc-chrome')
   })
 })

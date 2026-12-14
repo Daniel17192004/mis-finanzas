@@ -1,9 +1,37 @@
-import { useState, type ReactNode } from 'react'
-import { detectInstallContext, type InstallContext } from '../lib/install'
+import { useEffect, useState, type ReactNode } from 'react'
+import { detectInstallContext, isDesktopContext, type InstallContext } from '../lib/install'
 import { Sheet } from './Sheet'
 import { Button } from './ui'
 
 const DISMISS_KEY = 'mf-install-dismissed'
+
+// Chrome y Edge avisan que la app se puede instalar: guardamos el aviso para ofrecer un botón "Instalar" directo.
+interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
+let deferredPrompt: InstallPromptEvent | null = null
+const promptListeners = new Set<() => void>()
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault()
+    deferredPrompt = e as InstallPromptEvent
+    promptListeners.forEach((f) => f())
+  })
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null
+    promptListeners.forEach((f) => f())
+  })
+}
+function useInstallPrompt() {
+  const [ev, setEv] = useState(deferredPrompt)
+  useEffect(() => {
+    const f = () => setEv(deferredPrompt)
+    promptListeners.add(f)
+    return () => void promptListeners.delete(f)
+  }, [])
+  return ev
+}
 
 function getContext(): InstallContext {
   const standalone =
@@ -21,6 +49,12 @@ const PlusSquare = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
     <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
     <path d="M12 8v8M8 12h8" />
+  </svg>
+)
+const InstallGlyph = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <rect x="3" y="4" width="18" height="13" rx="2" />
+    <path d="M12 8v6M9.5 11.5 12 14l2.5-2.5M8 21h8" />
   </svg>
 )
 const Dots = () => <span className="text-base leading-none font-extrabold tracking-widest">•••</span>
@@ -65,8 +99,51 @@ export function InstallSteps({ context }: { context: InstallContext }) {
       />
     )
   }
-  if (context === 'escritorio') {
-    return <p className="text-[15px] text-ink-2">Para usarla como app, abre este link en tu iPhone con Safari y sigue los pasos que aparecen.</p>
+  if (context === 'pc-chrome') {
+    return (
+      <Steps
+        items={[
+          <>Arriba, a la derecha de la barra de direcciones, haz clic en el ícono de <Key><InstallGlyph /> Instalar</Key>.</>,
+          <>Si no lo ves: abre el menú <Key>⋮</Key> → <b>“Transmitir, guardar y compartir”</b> → <b>“Instalar Olivo”</b>.</>,
+          <>Confirma con <b>“Instalar”</b>. Olivo se abre en su propia ventana.</>,
+          <>Para tenerla a mano, haz clic derecho en su ícono y <b>“Anclar a la barra de tareas”</b> (Windows) o <b>“Mantener en el Dock”</b> (Mac).</>,
+        ]}
+      />
+    )
+  }
+  if (context === 'pc-edge') {
+    return (
+      <Steps
+        items={[
+          <>Arriba, en la barra de direcciones, haz clic en el ícono de <Key><InstallGlyph /> Instalar</Key>.</>,
+          <>Si no lo ves: abre el menú <Key><Dots /></Key> → <b>“Aplicaciones”</b> → <b>“Instalar este sitio como una aplicación”</b>.</>,
+          <>Confirma con <b>“Instalar”</b>. Olivo se abre en su propia ventana.</>,
+          <>Marca <b>“Anclar a la barra de tareas”</b> o <b>“Anclar a Inicio”</b> para tenerla siempre a mano.</>,
+        ]}
+      />
+    )
+  }
+  if (context === 'mac-safari') {
+    return (
+      <Steps
+        items={[
+          <>En la barra de menú de arriba, abre <Key>Archivo</Key>.</>,
+          <>Elige <b>“Añadir al Dock…”</b> y luego <b>“Añadir”</b>.</>,
+          <>Listo: abre <b>Olivo</b> desde el Dock o desde la carpeta Aplicaciones.</>,
+        ]}
+      />
+    )
+  }
+  if (context === 'pc-otro') {
+    return (
+      <Steps
+        items={[
+          <>Este navegador no permite instalar apps. Abre el link en <b>Google Chrome</b> o <b>Microsoft Edge</b> (o en <b>Safari</b> si tienes Mac).</>,
+          <>Ahí te saldrán solas las instrucciones para instalarla.</>,
+          <>Si prefieres quedarte en este navegador, guárdala en marcadores con <Key>Ctrl + D</Key> (<Key>⌘ + D</Key> en Mac).</>,
+        ]}
+      />
+    )
   }
   return (
     <Steps
@@ -84,11 +161,36 @@ export function InstallSteps({ context }: { context: InstallContext }) {
 export function InstallBanner({ compact = false }: { compact?: boolean }) {
   const [context] = useState(getContext)
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(DISMISS_KEY) === '1')
-  const [open, setOpen] = useState(!compact && context !== 'instalada' && context !== 'escritorio')
-  if (context === 'instalada' || context === 'escritorio') return null
+  const [open, setOpen] = useState(!compact && context !== 'instalada')
+  const installEvent = useInstallPrompt()
+  if (context === 'instalada') return null
   if (compact && dismissed) return null
 
-  const title = context === 'ios-otro' ? 'Ábrela en Safari' : 'Agrégala a tu pantalla de inicio'
+  const desktop = isDesktopContext(context)
+  const title =
+    context === 'ios-otro'
+      ? 'Ábrela en Safari'
+      : context === 'pc-otro'
+        ? 'Ábrela en Chrome o Edge'
+        : context === 'mac-safari'
+          ? 'Agrégala a tu Dock'
+          : desktop
+            ? 'Instálala en tu computadora'
+            : 'Agrégala a tu pantalla de inicio'
+  const intro =
+    context === 'ios-otro'
+      ? 'Para instalarla necesitas abrir el link en Safari.'
+      : context === 'android'
+        ? 'Así la tendrás como una app más de tu teléfono, a pantalla completa.'
+        : desktop
+          ? 'Así la tendrás como un programa más: con su ícono, en su propia ventana y sin buscar el link.'
+          : 'Así la tendrás como una app más de tu iPhone, a pantalla completa y con Face ID.'
+  async function installNow() {
+    if (!installEvent) return
+    await installEvent.prompt()
+    await installEvent.userChoice.catch(() => undefined)
+    setOpen(false)
+  }
   return (
     <>
       <div className={`flex items-center gap-3 rounded-2xl bg-accent-soft text-accent-ink ring-1 ring-accent/20 ${compact ? 'px-3 py-2.5' : 'p-4'}`}>
@@ -96,8 +198,8 @@ export function InstallBanner({ compact = false }: { compact?: boolean }) {
           <PlusSquare />
         </span>
         <div className="min-w-0 flex-1">
-          <p className={`font-bold ${compact ? 'text-sm leading-tight' : ''}`}>{compact ? (context === 'ios-otro' ? 'Ábrela en Safari' : 'Instálala en tu inicio') : title}</p>
-          {!compact && <p className="text-sm opacity-80">Se abre como una app, a pantalla completa.</p>}
+          <p className={`font-bold ${compact ? 'text-sm leading-tight' : ''}`}>{compact ? (context === 'ios-otro' ? 'Ábrela en Safari' : desktop ? 'Instálala en tu computadora' : 'Instálala en tu inicio') : title}</p>
+          {!compact && <p className="text-sm opacity-80">{desktop ? 'Se abre como un programa, en su propia ventana.' : 'Se abre como una app, a pantalla completa.'}</p>}
         </div>
         <button type="button" onClick={() => setOpen(true)} className="rounded-xl bg-accent px-3 py-1.5 text-sm font-bold text-white active:scale-95 dark:text-bg">
           Ver cómo
@@ -118,11 +220,17 @@ export function InstallBanner({ compact = false }: { compact?: boolean }) {
       </div>
       {open && (
         <Sheet title={title} onClose={() => setOpen(false)}>
-          <p className="mb-5 text-[15px] text-muted">
-            {context === 'ios-otro' ? 'Para instalarla necesitas abrir el link en Safari.' : 'Así la tendrás como una app más de tu iPhone, a pantalla completa y con Face ID.'}
-          </p>
+          <p className="mb-5 text-[15px] text-muted">{intro}</p>
+          {installEvent && (
+            <>
+              <Button className="mb-5 w-full" onClick={installNow}>
+                Instalar Olivo ahora
+              </Button>
+              <p className="mb-4 text-sm font-semibold text-muted">O hazlo a mano:</p>
+            </>
+          )}
           <InstallSteps context={context} />
-          <Button className="mt-6 w-full" onClick={() => setOpen(false)}>
+          <Button variant={installEvent ? 'secondary' : 'primary'} className="mt-6 w-full" onClick={() => setOpen(false)}>
             Entendido
           </Button>
         </Sheet>
