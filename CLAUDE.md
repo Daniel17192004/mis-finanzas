@@ -96,8 +96,11 @@ npm run check    # tipos + lint + pruebas + build (debe pasar antes de cada push
 
 ## Pendiente
 
-1. **Gmail: falta el id de cliente de Google Cloud.** El código ya está hecho.
-   - Daniel debe crear el proyecto en Google Cloud: activar Gmail API, pantalla de consentimiento en modo "Prueba" con su Gmail como usuario de prueba, y un cliente OAuth "Aplicación web" con origen `https://olivoapp.github.io` y URI de redirección `https://olivoapp.github.io/` (para probar en local: `http://localhost:5173` y `http://localhost:5173/`).
+1. **Gmail: probar con correos reales.** Ya está configurado:
+   - Proyecto de Google Cloud `olivo-517718` (Gmail API habilitada, consentimiento Externo en modo prueba, Daniel como usuario de prueba).
+   - Cliente OAuth "Aplicación web" con origen `https://olivoapp.github.io` y redirección `https://olivoapp.github.io/`. Su id está en `src/cloud/gmail.ts`. El secreto del cliente no se usa ni se necesita.
+   - Para probar en local habría que agregar `http://localhost:5173` y `http://localhost:5173/` en ese cliente.
+   - Para que otra persona use Gmail, hay que agregarla como usuario de prueba en Google Auth Platform → Público.
    - `gmail.readonly` es un permiso restringido: sin verificar la app en Google, solo funciona para hasta 100 usuarios de prueba agregados a mano, y Google muestra un aviso de "app no verificada".
    - Probar con correos reales: los lectores se hicieron con capturas. Si algo sale mal leído, pedir captura y ajustar `bankEmails.ts`.
    - Ver si el débito mensual de la Cuenta Más manda su propio aviso; si es así, no debe duplicar el gasto fijo del ahorro.

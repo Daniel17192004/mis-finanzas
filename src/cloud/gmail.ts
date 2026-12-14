@@ -9,7 +9,9 @@ import { gmailQuery, parseBankEmail, type ParsedEmail } from '../lib/bankEmails'
  * Id del cliente OAuth de Google Cloud (es público, está hecho para ir en la app).
  * Mientras esté vacío, la app explica que falta configurar la conexión.
  */
-const CLIENT_ID = ((import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? '').trim()
+const CLIENT_ID = (
+  (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? '957948413154-2671cihmb3lrvigrb8k81chmsihldos6.apps.googleusercontent.com'
+).trim()
 
 const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly'
 const TOKEN_KEY = 'olivo-gmail-token'
