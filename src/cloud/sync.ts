@@ -4,7 +4,7 @@ import { exportBackup, importBackup, type BackupFile } from '../db/backup'
 import { seedIfEmpty } from '../db/seed'
 import { decideSync, hashText, parseSyncState, EMPTY_SYNC_STATE, type SyncState } from '../lib/sync'
 import { supabase } from './client'
-import { setLockConfig } from '../security/lock'
+import { clearLockData } from '../security/lock'
 
 const STATE_KEY = 'mf-sync'
 const TABLE = 'user_data'
@@ -204,7 +204,7 @@ export async function signOutAndClear(): Promise<void> {
   }
   stopAutoSync()
   await supabase().auth.signOut()
-  setLockConfig(null)
+  clearLockData()
   await clearLocal()
   saveState({ ...EMPTY_SYNC_STATE })
   setStatus('idle')

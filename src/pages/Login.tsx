@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { supabase } from '../cloud/client'
 import { authErrorMessage, usernameToEmail, validatePassword, validateUsername } from '../lib/account'
 import { LogoMark } from '../components/icons'
+import { rememberPassword } from '../security/lock'
 import { Button, Field, Segmented, TextInput } from '../components/ui'
 
 type Mode = 'entrar' | 'crear'
@@ -32,6 +33,7 @@ export function Login() {
       mode === 'entrar'
         ? await sb.auth.signInWithPassword({ email, password: p.value })
         : await sb.auth.signUp({ email, password: p.value, options: { data: { username: u.value } } })
+    if (!error && data.session) await rememberPassword(p.value).catch(() => {})
     setBusy(false)
     if (error) return setErrors({ form: authErrorMessage(error) })
     // Si el proyecto pide confirmar el correo, signUp no devuelve sesión.

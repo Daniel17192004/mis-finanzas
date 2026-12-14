@@ -1,19 +1,20 @@
 import type { ComponentType, SVGProps } from 'react'
-import { CardIcon, HomeIcon, ListIcon, PlanIcon } from './icons'
+import { CardIcon, GearIcon, HomeIcon, ListIcon, PlanIcon } from './icons'
 
-export type Tab = 'inicio' | 'gastos' | 'deudas' | 'plan'
+export type Tab = 'inicio' | 'gastos' | 'deudas' | 'plan' | 'ajustes'
 
 const TABS: { id: Tab; label: string; Icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
   { id: 'inicio', label: 'Inicio', Icon: HomeIcon },
   { id: 'gastos', label: 'Gastos', Icon: ListIcon },
   { id: 'deudas', label: 'Deudas', Icon: CardIcon },
   { id: 'plan', label: 'Plan', Icon: PlanIcon },
+  { id: 'ajustes', label: 'Ajustes', Icon: GearIcon },
 ]
 
 export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
   return (
     <nav aria-label="Secciones" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/85 backdrop-blur-xl">
-      <ul className="mx-auto grid max-w-lg grid-cols-4 pb-safe">
+      <ul className="mx-auto grid max-w-lg grid-cols-5 pb-safe">
         {TABS.map(({ id, label, Icon }) => {
           const active = id === tab
           return (

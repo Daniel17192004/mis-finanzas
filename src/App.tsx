@@ -15,6 +15,7 @@ import { Gastos } from './pages/Gastos'
 import { Deudas } from './pages/Deudas'
 import { Plan } from './pages/Plan'
 import { Onboarding } from './pages/Onboarding'
+import { Ajustes } from './pages/Ajustes'
 import { Login } from './pages/Login'
 import { cloudEnabled } from './cloud/client'
 import { useSession } from './cloud/useAuth'
@@ -22,7 +23,7 @@ import { LockScreen } from './components/LockScreen'
 import { useLocked } from './security/lock'
 import { initialSync, NeedsAdoptChoice, startAutoSync, stopAutoSync } from './cloud/sync'
 
-const TABS: Tab[] = ['inicio', 'gastos', 'deudas', 'plan']
+const TABS: Tab[] = ['inicio', 'gastos', 'deudas', 'plan', 'ajustes']
 const tabFromHash = (): Tab => {
   const h = window.location.hash.replace('#', '') as Tab
   return TABS.includes(h) ? h : 'inicio'
@@ -176,6 +177,7 @@ export default function App() {
         {tab === 'gastos' && <Gastos settings={settings} month={month} onMonthChange={setMonth} />}
         {tab === 'deudas' && <Deudas settings={settings} />}
         {tab === 'plan' && <Plan settings={settings} />}
+        {tab === 'ajustes' && <Ajustes settings={settings} />}
       </main>
 
       <button

@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react'
 import { biometricErrorMessage } from '../lib/applock'
 import { biometricAvailable, enrollBiometric, verifyBiometric } from '../security/biometric'
-import { getLockConfig, setLockConfig, useLockEnabled } from '../security/lock'
+import { autolockOn, getLockConfig, setAutolock, setLockConfig, useLockVersion } from '../security/lock'
+import { cloudEnabled } from '../cloud/client'
+import { useSession } from '../cloud/useAuth'
 import { Card, SectionTitle } from './ui'
 import { showToast } from './toast'
 
 export function SecurityCard({ label }: { label: string }) {
-  const enabled = useLockEnabled()
+  useLockVersion()
+  const enabled = getLockConfig() !== null
+  const session = useSession()
+  const pwLock = autolockOn()
   const [available, setAvailable] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
@@ -37,25 +42,19 @@ export function SecurityCard({ label }: { label: string }) {
   }
 
   if (available === null) return null
+  if (!available && !(cloudEnabled && session)) return null
   return (
     <Card>
-      <SectionTitle subtitle="Pide Face ID al abrir la app o al volver después de 1 minuto.">Seguridad</SectionTitle>
+      <SectionTitle subtitle="Al abrir la app, o al volver después de 1 minuto, se pide Face ID o tu contraseña.">Seguridad</SectionTitle>
       {available ? (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={enabled}
-          onClick={toggle}
-          disabled={busy}
-          className="flex w-full items-center justify-between gap-3 rounded-2xl bg-subtle px-4 py-3.5 text-left disabled:opacity-60"
-        >
-          <span className="font-semibold">Bloquear con Face ID</span>
-          <span className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors ${enabled ? 'bg-accent' : 'bg-line'}`}>
-            <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${enabled ? 'left-[24px]' : 'left-1'}`} />
-          </span>
-        </button>
+        <Switch label="Entrar con Face ID" on={enabled} disabled={busy} onClick={toggle} />
       ) : (
         <p className="text-sm text-muted">Este teléfono o navegador no permite usar Face ID aquí. En iPhone, abre la app desde el ícono de inicio o en Safari.</p>
+      )}
+      {cloudEnabled && session && !enabled && (
+        <div className="mt-2">
+          <Switch label="Pedir contraseña al volver" on={pwLock} onClick={() => setAutolock(!pwLock)} />
+        </div>
       )}
       {error && (
         <p role="alert" className="mt-3 text-sm font-semibold text-danger">
@@ -63,5 +62,24 @@ export function SecurityCard({ label }: { label: string }) {
         </p>
       )}
     </Card>
+  )
+}
+
+function Switch({ label, on, disabled, onClick }: { label: string; on: boolean; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+      className="flex w-full items-center justify-between gap-3 rounded-2xl bg-subtle px-4 py-3.5 text-left disabled:opacity-60"
+    >
+      <span className="font-semibold">{label}</span>
+      <span className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors ${on ? 'bg-accent' : 'bg-line'}`}>
+        <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'left-[24px]' : 'left-1'}`} />
+      </span>
+    </button>
   )
 }

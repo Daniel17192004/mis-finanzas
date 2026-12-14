@@ -4,6 +4,7 @@ import { registerSW } from 'virtual:pwa-register'
 import '@fontsource-variable/manrope'
 import './index.css'
 import App from './App'
+import { PrivacyCover } from './components/PrivacyCover'
 
 /**
  * Actualización automática: la app busca una versión nueva al abrirse,
@@ -27,5 +28,6 @@ registerSW({
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
+    <PrivacyCover />
   </StrictMode>,
 )

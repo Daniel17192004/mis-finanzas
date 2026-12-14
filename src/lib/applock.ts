@@ -1,6 +1,13 @@
 /** Tiempo en segundo plano tras el cual la app vuelve a pedir Face ID. */
 export const LOCK_GRACE_MS = 60_000
 
+/** Minutos sin tocar la app (estando abierta) tras los cuales se bloquea, como en las apps del banco. */
+export const IDLE_LOCK_MS = 5 * 60_000
+
+export function shouldLockIdle(lastInteraction: number, now: number, idleMs = IDLE_LOCK_MS): boolean {
+  return now - lastInteraction >= idleMs
+}
+
 /** ¿Hay que bloquear al volver a la app? */
 export function shouldLockOnReturn(hiddenAt: number | null, now: number, graceMs = LOCK_GRACE_MS): boolean {
   if (hiddenAt === null) return false
