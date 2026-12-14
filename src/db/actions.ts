@@ -1,0 +1,290 @@
+import type { BudgetRule, Category } from '../lib/types'
+import { applyPayment } from '../lib/debts'
+import { dateInMonth, monthOfISO } from '../lib/months'
+import type { Debt, Expense, ExpenseKind, FinanzasDB, IncomeTemplate, RecurringExpense, Settings } from './schema'
+
+export class UserError extends Error {}
+
+/** Dexie devuelve la clave nueva como opcional en los tipos; aquí la exigimos. */
+function must(id: number | undefined): number {
+  if (id === undefined) throw new Error('No se pudo guardar el registro.')
+  return id
+}
+
+async function getSettings(database: FinanzasDB): Promise<Settings> {
+  const s = await database.settings.get('app')
+  if (!s) throw new UserError('La app todavía no está lista. Recarga la página.')
+  return s
+}
+
+export async function updateSettings(database: FinanzasDB, patch: Partial<Omit<Settings, 'id'>>): Promise<void> {
+  await database.settings.update('app', patch)
+}
+
+export async function updateRule(database: FinanzasDB, rule: BudgetRule): Promise<void> {
+  await database.settings.update('app', { rule: { ...rule } })
+}
+
+// ---------- Gastos ----------
+
+export interface ExpenseInput {
+  concept: string
+  amountCents: number
+  category: Category
+  date: string
+  kind: ExpenseKind
+}
+
+/**
+ * Agrega un gasto. Si es fijo, también crea la plantilla para que se repita
+ * automáticamente desde el mes siguiente.
+ */
+export async function addExpense(database: FinanzasDB, input: ExpenseInput): Promise<number> {
+  return must(await database.transaction('rw', database.expenses, database.recurring, async () => {
+    let recurringId: number | undefined
+    if (input.kind === 'fijo') {
+      recurringId = await database.recurring.add({
+        concept: input.concept,
+        amountCents: input.amountCents,
+        category: input.category,
+        day: Number(input.date.slice(8, 10)),
+        active: true,
+      })
+    }
+    return database.expenses.add({
+      ...input,
+      month: monthOfISO(input.date),
+      recurringId,
+      createdAt: Date.now(),
+    })
+  }))
+}
+
+export async function updateExpense(database: FinanzasDB, id: number, input: ExpenseInput): Promise<void> {
+  await database.transaction('rw', database.expenses, async () => {
+    const current = await database.expenses.get(id)
+    if (!current) throw new UserError('Ese gasto ya no existe.')
+    if (current.debtPaymentId !== undefined || current.fundMovementId !== undefined) {
+      throw new UserError('Este gasto viene de un pago de deuda o de un aporte al fondo. Edítalo desde su sección.')
+    }
+    await database.expenses.update(id, {
+      concept: input.concept,
+      amountCents: input.amountCents,
+      category: input.category,
+      date: input.date,
+      month: monthOfISO(input.date),
+      kind: current.recurringId !== undefined ? 'fijo' : input.kind,
+    })
+  })
+}
+
+/** Borra un gasto. Si era un pago de deuda o un aporte al fondo, revierte el saldo. */
+export async function deleteExpense(database: FinanzasDB, id: number): Promise<void> {
+  const e = await database.expenses.get(id)
+  if (!e) return
+  if (e.debtPaymentId !== undefined) return deleteDebtPayment(database, e.debtPaymentId)
+  if (e.fundMovementId !== undefined) return deleteFundMovement(database, e.fundMovementId)
+  await database.expenses.delete(id)
+}
+
+// ---------- Gastos fijos (plantillas) ----------
+
+export async function addRecurring(
+  database: FinanzasDB,
+  input: Omit<RecurringExpense, 'id' | 'active'>,
+  currentMonth: string,
+): Promise<number> {
+  return must(await database.transaction('rw', [database.recurring, database.expenses, database.initializedMonths], async () => {
+    const id = await database.recurring.add({ ...input, active: true })
+    // Si el mes actual ya se preparó, agrega también la copia de este mes.
+    if (await database.initializedMonths.get(currentMonth)) {
+      await database.expenses.add({
+        month: currentMonth,
+        date: dateInMonth(currentMonth, input.day),
+        concept: input.concept,
+        amountCents: input.amountCents,
+        category: input.category,
+        kind: 'fijo',
+        recurringId: id,
+        createdAt: Date.now(),
+      })
+    }
+    return id
+  }))
+}
+
+/** Cambia la plantilla (meses futuros) y, si se pide, la copia del mes actual. */
+export async function updateRecurring(
+  database: FinanzasDB,
+  id: number,
+  input: Omit<RecurringExpense, 'id' | 'active'>,
+  currentMonth: string,
+  applyToCurrentMonth: boolean,
+): Promise<void> {
+  await database.transaction('rw', database.recurring, database.expenses, async () => {
+    await database.recurring.update(id, { ...input })
+    if (applyToCurrentMonth) {
+      const instances = await database.expenses.where('recurringId').equals(id).filter((e) => e.month === currentMonth).toArray()
+      for (const e of instances) {
+        await database.expenses.update(e.id!, {
+          concept: input.concept,
+          amountCents: input.amountCents,
+          category: input.category,
+          date: dateInMonth(currentMonth, input.day),
+        })
+      }
+    }
+  })
+}
+
+/** Deja de repetir un gasto fijo. Los meses anteriores se conservan. */
+export async function stopRecurring(database: FinanzasDB, id: number): Promise<void> {
+  await database.recurring.update(id, { active: false })
+}
+
+/** Vuelve a repetir un gasto fijo pausado (desde el próximo mes que se prepare). */
+export async function resumeRecurring(database: FinanzasDB, id: number): Promise<void> {
+  await database.recurring.update(id, { active: true })
+}
+
+// ---------- Ingresos ----------
+
+export async function updateIncome(database: FinanzasDB, income: IncomeTemplate, month: string): Promise<void> {
+  await database.transaction('rw', database.settings, database.monthIncomes, async () => {
+    const copy = { grossCents: income.grossCents, deductions: income.deductions.map((d) => ({ ...d })) }
+    await database.settings.update('app', { income: copy })
+    await database.monthIncomes.put({ month, ...copy })
+  })
+}
+
+export async function addExtraIncome(database: FinanzasDB, input: { concept: string; amountCents: number; date: string }): Promise<number> {
+  return must(await database.extraIncomes.add({ ...input, month: monthOfISO(input.date) }))
+}
+
+export async function deleteExtraIncome(database: FinanzasDB, id: number): Promise<void> {
+  await database.extraIncomes.delete(id)
+}
+
+// ---------- Deudas ----------
+
+export interface DebtInputForm {
+  creditor: string
+  balanceCents: number
+  minPaymentCents: number
+  annualRatePct: number
+}
+
+export async function addDebt(database: FinanzasDB, input: DebtInputForm): Promise<number> {
+  return must(await database.debts.add({ ...input, originalBalanceCents: input.balanceCents, createdAt: new Date().toISOString() }))
+}
+
+export async function updateDebt(database: FinanzasDB, id: number, input: DebtInputForm): Promise<void> {
+  const d = await database.debts.get(id)
+  if (!d) throw new UserError('Esa deuda ya no existe.')
+  await database.debts.update(id, {
+    ...input,
+    originalBalanceCents: Math.max(d.originalBalanceCents, input.balanceCents),
+  })
+}
+
+/** Borra la deuda y su registro de pagos. Los gastos ya hechos se quedan en tu historial. */
+export async function deleteDebt(database: FinanzasDB, id: number): Promise<void> {
+  await database.transaction('rw', database.debts, database.debtPayments, database.expenses, async () => {
+    const payments = await database.debtPayments.where('debtId').equals(id).toArray()
+    for (const p of payments) {
+      if (p.expenseId !== undefined) await database.expenses.update(p.expenseId, { debtPaymentId: undefined })
+    }
+    await database.debtPayments.where('debtId').equals(id).delete()
+    await database.debts.delete(id)
+  })
+}
+
+/**
+ * Registra un pago: baja el saldo de la deuda y crea el gasto
+ * en "Deudas y ahorro" para que cuente en tu presupuesto del mes.
+ */
+export async function addDebtPayment(
+  database: FinanzasDB,
+  debtId: number,
+  amountCents: number,
+  date: string,
+): Promise<number> {
+  return must(await database.transaction('rw', database.debts, database.debtPayments, database.expenses, async () => {
+    const debt: Debt | undefined = await database.debts.get(debtId)
+    if (!debt) throw new UserError('Esa deuda ya no existe.')
+    if (debt.balanceCents <= 0) throw new UserError('Esta deuda ya está pagada.')
+    const { newBalanceCents } = applyPayment(debt.balanceCents, amountCents)
+    const appliedCents = debt.balanceCents - newBalanceCents
+    const paymentId = await database.debtPayments.add({ debtId, date, amountCents, appliedCents })
+    const expenseId = await database.expenses.add({
+      month: monthOfISO(date),
+      date,
+      concept: `Pago ${debt.creditor}`,
+      amountCents,
+      category: 'deuda_ahorro',
+      kind: 'variable',
+      debtPaymentId: paymentId,
+      createdAt: Date.now(),
+    })
+    await database.debtPayments.update(paymentId, { expenseId })
+    await database.debts.update(debtId, { balanceCents: newBalanceCents })
+    return paymentId
+  }))
+}
+
+/** Borra un pago: devuelve el saldo a la deuda y quita el gasto. */
+export async function deleteDebtPayment(database: FinanzasDB, paymentId: number): Promise<void> {
+  await database.transaction('rw', database.debts, database.debtPayments, database.expenses, async () => {
+    const p = await database.debtPayments.get(paymentId)
+    if (!p) return
+    const debt = await database.debts.get(p.debtId)
+    if (debt) await database.debts.update(p.debtId, { balanceCents: debt.balanceCents + p.appliedCents })
+    if (p.expenseId !== undefined) await database.expenses.delete(p.expenseId)
+    await database.debtPayments.delete(paymentId)
+  })
+}
+
+// ---------- Fondo de emergencia ----------
+
+/**
+ * Aporte (monto positivo) o retiro (negativo) del fondo de emergencia.
+ * Los aportes se registran como gasto en "Deudas y ahorro".
+ */
+export async function addFundMovement(database: FinanzasDB, amountCents: number, date: string): Promise<number> {
+  return must(await database.transaction('rw', database.settings, database.fundMovements, database.expenses, async () => {
+    const s = await getSettings(database)
+    if (amountCents === 0) throw new UserError('El monto debe ser mayor a $0.')
+    if (amountCents < 0 && -amountCents > s.emergencySavedCents) {
+      throw new UserError('No puedes retirar más de lo que tienes ahorrado.')
+    }
+    const id = await database.fundMovements.add({ date, amountCents })
+    if (amountCents > 0) {
+      const expenseId = await database.expenses.add({
+        month: monthOfISO(date),
+        date,
+        concept: 'Aporte fondo de emergencia',
+        amountCents,
+        category: 'deuda_ahorro',
+        kind: 'variable',
+        fundMovementId: id,
+        createdAt: Date.now(),
+      })
+      await database.fundMovements.update(id, { expenseId })
+    }
+    await database.settings.update('app', { emergencySavedCents: s.emergencySavedCents + amountCents })
+    return id
+  }))
+}
+
+export async function deleteFundMovement(database: FinanzasDB, id: number): Promise<void> {
+  await database.transaction('rw', database.settings, database.fundMovements, database.expenses, async () => {
+    const m = await database.fundMovements.get(id)
+    if (!m) return
+    const s = await getSettings(database)
+    await database.settings.update('app', { emergencySavedCents: Math.max(0, s.emergencySavedCents - m.amountCents) })
+    if (m.expenseId !== undefined) await database.expenses.delete(m.expenseId)
+    await database.fundMovements.delete(id)
+  })
+}
+
+export type { Expense }
