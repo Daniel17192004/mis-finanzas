@@ -1,3 +1,4 @@
+import type { RiskAnswers } from '../lib/investPlan'
 import Dexie, { type EntityTable } from 'dexie'
 import type { BudgetRule, Category } from '../lib/types'
 import type { MovementDetail } from '../lib/bankEmails'
@@ -41,6 +42,8 @@ export interface Settings {
   createdAt: string
   /** Sin perfil, la app muestra el cuestionario de bienvenida. */
   profile?: Profile
+  /** Respuestas del perfil de inversión (agente de inversión → Plan). */
+  investProfile?: RiskAnswers
 }
 
 /** Ingreso de un mes concreto (copia del sueldo/descuentos vigentes ese mes). */

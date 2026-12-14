@@ -22,7 +22,7 @@ leen `MARKET` en `src/lib/market.ts`. Si `asOf` tiene más de 60 días, la app d
    - `world.sp500FromHighPct` (negativo, % bajo el récord), `sp500YtdPct`, `sp500ForwardPe`.
 2. Si dos fuentes no coinciden, usa la oficial. Si no hay dato confirmado, deja el anterior y dilo.
 3. Cambia `asOf` a la fecha de hoy y actualiza `sources` con los enlaces usados.
-4. Revisa también `INVEST_APPS` (apps que aceptan residentes de Ecuador) y `src/lib/bankRules.ts`
+4. Revisa los productos del plan de inversión en `src/lib/investPlan.ts` (función `buckets`): que los ETF (SGOV, VT, VOO, VWRA) sigan existiendo y sus costos sean los correctos. Revisa también `INVEST_APPS` (apps que aceptan residentes de Ecuador) y `src/lib/bankRules.ts`
    (tasa máxima de consumo del BCE y normas de tarjetas).
 5. Corre `npm run check`. Las pruebas usan `MARKET` real: si alguna falla porque cambió el mercado
    (por ejemplo, la inflación ya supera a las pólizas), ajusta la prueba para que siga probando la regla, no el número.

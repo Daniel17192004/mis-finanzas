@@ -10,6 +10,7 @@ import { formatMoney, parseMoney } from '../lib/money'
 import { currentMonthKey, todayISO } from '../lib/months'
 import { Button, Card, Field, MoneyInput, SectionTitle, Segmented, TextInput } from './ui'
 import { Sheet } from './Sheet'
+import { PlanTab } from './InvestPlan'
 
 const VERDICT_STYLE: Record<Verdict, { box: string; label: string }> = {
   invierte: { box: 'bg-accent-soft text-accent-ink', label: 'Puedes invertir' },
@@ -63,16 +64,16 @@ export function InvestAgentCard({ settings }: { settings: Settings }) {
       </Button>
       {open && (
         <Sheet title="Tu agente de inversión" onClose={() => setOpen(false)}>
-          <InvestPanel r={r} />
+          <InvestPanel r={r} settings={settings} />
         </Sheet>
       )}
     </Card>
   )
 }
 
-type PanelTab = 'analisis' | 'aprende' | 'apps' | 'estafa'
+type PanelTab = 'analisis' | 'plan' | 'aprende' | 'apps' | 'estafa'
 
-function InvestPanel({ r }: { r: AgentResult }) {
+function InvestPanel({ r, settings }: { r: AgentResult; settings: Settings }) {
   const [tab, setTab] = useState<PanelTab>('analisis')
   return (
     <div className="space-y-4">
@@ -82,12 +83,14 @@ function InvestPanel({ r }: { r: AgentResult }) {
         onChange={setTab}
         options={[
           { value: 'analisis', label: 'Análisis' },
+          { value: 'plan', label: 'Plan' },
           { value: 'aprende', label: 'Aprende' },
           { value: 'apps', label: 'Apps' },
           { value: 'estafa', label: '¿Estafa?' },
         ]}
       />
       {tab === 'analisis' && <Analysis r={r} />}
+      {tab === 'plan' && <PlanTab r={r} settings={settings} />}
       {tab === 'aprende' && <Learn />}
       {tab === 'apps' && <Apps />}
       {tab === 'estafa' && <ScamCheck />}
