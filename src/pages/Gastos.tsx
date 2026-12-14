@@ -10,9 +10,10 @@ import { Sheet } from '../components/Sheet'
 import { ExpenseForm } from '../components/ExpenseForm'
 import { RecurringForm } from '../components/RecurringForm'
 import { CAT_STYLE } from '../components/catStyle'
-import { Button, Card, EmptyState, SectionTitle } from '../components/ui'
+import { Button, Card, EmptyState, ListRow, PageHeader, SectionTitle } from '../components/ui'
 import { resumeRecurring } from '../db/actions'
 import { showToast, toastError } from '../components/toast'
+import { WalletIcon } from '../components/icons'
 
 type Filter = 'todas' | Category
 
@@ -34,22 +35,23 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
 
   return (
     <div className="space-y-4">
+      <PageHeader title="Gastos" subtitle="Todo lo que sale de tu bolsillo" />
       <MonthSwitcher month={month} onChange={onMonthChange} />
 
-      <div className="flex items-end justify-between">
+      <Card className="flex items-end justify-between">
         <div>
-          <p className="text-sm text-slate-500 dark:text-slate-400">{filter === 'todas' ? 'Total del mes' : CATEGORY_LABEL[filter]}</p>
-          <p className="num text-3xl font-extrabold">{formatMoney(total)}</p>
+          <p className="text-sm font-semibold text-muted">{filter === 'todas' ? 'Total del mes' : CATEGORY_LABEL[filter]}</p>
+          <p className="num mt-0.5 text-[34px] leading-none font-extrabold tracking-tight">{formatMoney(total)}</p>
         </div>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
+        <p className="rounded-full bg-subtle px-3 py-1 text-sm font-bold text-ink-2">
           {list.length} {list.length === 1 ? 'gasto' : 'gastos'}
         </p>
-      </div>
+      </Card>
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Filtrar por categoría">
         {(['todas', ...CATEGORIES] as Filter[]).map((f) => {
           const activeF = f === filter
-          const color = f === 'todas' ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : `${CAT_STYLE[f].bar} text-white`
+          const color = f === 'todas' ? 'bg-primary text-on-primary' : `${CAT_STYLE[f].bar} ${f === 'necesidad' ? 'text-bg' : 'text-white dark:text-bg'}`
           return (
             <button
               key={f}
@@ -57,8 +59,8 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
               role="tab"
               aria-selected={activeF}
               onClick={() => setFilter(f)}
-              className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${
-                activeF ? color : 'bg-white text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800'
+              className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold transition ${
+                activeF ? color : 'bg-surface text-ink-2 ring-1 ring-line'
               }`}
             >
               {f === 'todas' ? 'Todas' : CATEGORY_SINGULAR[f]}
@@ -68,25 +70,22 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
       </div>
 
       {list.length === 0 ? (
-        <EmptyState title="No hay gastos aquí">Toca el botón + para registrar uno.</EmptyState>
+        <EmptyState title="No hay gastos aquí" icon={<WalletIcon width={24} height={24} />}>Toca el botón + para registrar uno.</EmptyState>
       ) : (
         <div className="space-y-4">
           {[...groups.entries()].map(([date, items]) => (
             <div key={date}>
-              <p className="mb-1.5 px-1 text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">{shortDate(date)}</p>
-              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200/70 dark:divide-slate-800 dark:bg-slate-900 dark:ring-slate-800">
+              <p className="mb-1.5 px-1 text-xs font-bold text-muted">{shortDate(date)}</p>
+              <ul className="divide-y divide-line overflow-hidden rounded-3xl bg-surface ring-1 ring-line">
                 {items.map((e) => (
                   <li key={e.id}>
-                    <button type="button" onClick={() => setEditing(e)} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-slate-50 dark:active:bg-slate-800">
-                      <span className={`h-9 w-1.5 shrink-0 rounded-full ${CAT_STYLE[e.category].bar}`} aria-hidden />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{e.concept}</span>
-                        <span className="text-xs text-slate-500 dark:text-slate-400">
-                          {CATEGORY_SINGULAR[e.category]} · {e.kind === 'fijo' ? 'Fijo' : 'Variable'}
-                        </span>
-                      </span>
-                      <span className="num font-semibold">{formatMoney(e.amountCents)}</span>
-                    </button>
+                    <ListRow
+                      barClass={CAT_STYLE[e.category].bar}
+                      title={e.concept}
+                      subtitle={`${CATEGORY_SINGULAR[e.category]} · ${e.kind === 'fijo' ? 'Fijo' : 'Variable'}`}
+                      amount={formatMoney(e.amountCents)}
+                      onClick={() => setEditing(e)}
+                    />
                   </li>
                 ))}
               </ul>
@@ -98,27 +97,27 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
       <Card>
         <SectionTitle
           action={
-            <Button variant="secondary" className="min-h-9 px-3 py-1.5 text-sm" onClick={() => setRecEditing('new')}>
+            <Button variant="secondary" className="min-h-9 rounded-full px-3.5 py-1.5 text-sm" onClick={() => setRecEditing('new')}>
               + Agregar
             </Button>
           }
         >
           Gastos fijos
         </SectionTitle>
-        <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
-          Se registran solos cada mes. Total: <strong className="num text-slate-800 dark:text-slate-100">{formatMoney(fixedTotal)}</strong>
+        <p className="mb-3 text-sm text-muted">
+          Se registran solos cada mes. Total: <strong className="num text-ink">{formatMoney(fixedTotal)}</strong>
         </p>
         {active.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">No tienes gastos fijos.</p>
+          <p className="text-sm text-muted">No tienes gastos fijos.</p>
         ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          <ul className="divide-y divide-line">
             {active.map((r) => (
               <li key={r.id}>
                 <button type="button" onClick={() => setRecEditing(r)} className="flex w-full items-center gap-3 py-2.5 text-left">
                   <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${CAT_STYLE[r.category].dot}`} aria-hidden />
                   <span className="flex-1">
                     <span className="block font-medium">{r.concept}</span>
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                    <span className="text-xs text-muted">
                       Día {r.day} · {CATEGORY_SINGULAR[r.category]}
                     </span>
                   </span>
@@ -129,17 +128,17 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
           </ul>
         )}
         {paused.length > 0 && (
-          <div className="mt-3 border-t border-slate-100 pt-3 dark:border-slate-800">
-            <p className="mb-2 text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Pausados</p>
+          <div className="mt-3 border-t border-line pt-3">
+            <p className="mb-2 text-xs font-bold text-muted">Pausados</p>
             <ul className="space-y-2">
               {paused.map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-2 text-sm text-slate-500 dark:text-slate-400">
+                <li key={p.id} className="flex items-center justify-between gap-2 text-sm text-muted">
                   <span>
                     {p.concept} · <span className="num">{formatMoney(p.amountCents)}</span>
                   </span>
                   <button
                     type="button"
-                    className="font-semibold text-need dark:text-blue-400"
+                    className="font-semibold text-accent"
                     onClick={() =>
                       resumeRecurring(db, p.id!)
                         .then(() => showToast('Se repetirá desde el próximo mes'))

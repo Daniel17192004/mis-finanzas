@@ -12,10 +12,7 @@ const TABS: { id: Tab; label: string; Icon: ComponentType<SVGProps<SVGSVGElement
 
 export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
   return (
-    <nav
-      aria-label="Secciones"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/90 backdrop-blur-lg dark:border-slate-800 dark:bg-slate-900/90"
-    >
+    <nav aria-label="Secciones" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/85 backdrop-blur-xl">
       <ul className="mx-auto grid max-w-lg grid-cols-4 pb-safe">
         {TABS.map(({ id, label, Icon }) => {
           const active = id === tab
@@ -25,11 +22,10 @@ export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => v
                 type="button"
                 onClick={() => onChange(id)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex w-full flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-semibold ${
-                  active ? 'text-slate-900 dark:text-white' : 'text-slate-400 dark:text-slate-500'
-                }`}
+                className={`relative flex w-full flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] font-bold transition ${active ? 'text-accent' : 'text-faint'}`}
               >
-                <Icon width={26} height={26} strokeWidth={active ? 2.3 : 1.8} />
+                <span className={`absolute top-0 h-[3px] w-8 rounded-b-full transition ${active ? 'bg-accent' : 'bg-transparent'}`} aria-hidden />
+                <Icon width={25} height={25} strokeWidth={active ? 2.2 : 1.8} />
                 {label}
               </button>
             </li>

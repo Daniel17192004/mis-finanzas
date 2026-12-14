@@ -17,8 +17,9 @@ import { addMonths, currentMonthKey, monthLabel, shortDate } from '../lib/months
 import { validateAmount } from '../lib/validation'
 import { Sheet } from '../components/Sheet'
 import { DebtForm, PaymentForm } from '../components/DebtForms'
-import { Button, Card, EmptyState, Field, MoneyInput, ProgressBar, SectionTitle, Segmented, Stat } from '../components/ui'
+import { Button, Card, EmptyState, Field, MoneyInput, PageHeader, ProgressBar, SectionTitle, Segmented, Stat } from '../components/ui'
 import { showToast, toastError } from '../components/toast'
+import { AlertOctagon, CheckCircle, FlagIcon, TargetIcon } from '../components/icons'
 
 const rateText = (r: number) => `${String(r).replace('.', ',')} %`
 
@@ -34,39 +35,40 @@ function DebtCard({ debt, onPay, onEdit }: { debt: Debt; onPay: () => void; onEd
     <Card>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate font-semibold">{debt.creditor}</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Cuota {formatMoney(debt.minPaymentCents)} · Tasa {rateText(debt.annualRatePct)}
-          </p>
+          <p className="truncate text-[17px] font-bold tracking-tight">{debt.creditor}</p>
+          <div className="mt-1 flex flex-wrap gap-1.5 text-xs font-bold">
+            <span className="num rounded-full bg-subtle px-2 py-0.5 text-ink-2">Cuota {formatMoney(debt.minPaymentCents)}</span>
+            <span className="num rounded-full bg-wine-soft px-2 py-0.5 text-wine-ink">Tasa {rateText(debt.annualRatePct)}</span>
+          </div>
         </div>
-        <button type="button" onClick={onEdit} className="-mt-1 -mr-2 rounded-lg px-2 py-1 text-sm font-semibold text-need dark:text-blue-400">
+        <button type="button" onClick={onEdit} className="-mt-1 -mr-2 rounded-lg px-2 py-1 text-sm font-bold text-accent">
           Editar
         </button>
       </div>
-      <p className={`num mt-2 text-3xl font-extrabold ${done ? 'text-green-700 dark:text-green-400' : ''}`}>
-        {done ? '¡Pagada! 🎉' : formatMoney(debt.balanceCents)}
+      <p className={`num mt-4 text-[32px] leading-none font-extrabold tracking-tight ${done ? 'text-accent' : 'text-ink'}`}>
+        {done ? '¡Pagada!' : formatMoney(debt.balanceCents)}
       </p>
-      <div className="mt-3">
+      <div className="mt-4">
         <ProgressBar ratio={ratio} colorClass="bg-save" />
-        <p className="num mt-1 text-xs text-slate-500 dark:text-slate-400">
+        <p className="num mt-1.5 text-xs font-semibold text-muted">
           Pagado {formatMoney(paid)} de {formatMoney(debt.originalBalanceCents)} ({formatPercent(ratio)})
         </p>
       </div>
       {!done &&
         (r.status === 'ok' ? (
-          <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+          <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl bg-subtle p-4">
             <Stat label="Pagando la cuota" value={`${r.months} ${r.months === 1 ? 'mes' : 'meses'}`} />
             <Stat label="Interés total" value={formatMoney(r.totalInterestCents)} />
-            <p className="col-span-2 -mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <p className="col-span-2 -mt-1 text-xs text-muted">
               Terminas en {monthLabel(addMonths(currentMonthKey(), r.months))} si solo pagas la cuota.
             </p>
           </div>
         ) : (
-          <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 dark:bg-red-500/10 dark:text-red-200">
+          <p role="alert" className="mt-3 flex items-start gap-3 rounded-2xl bg-danger-soft p-4 text-sm font-semibold text-danger-ink">
             {neverReasonText(r)}
           </p>
         ))}
-      <div className="mt-3 flex gap-2">
+      <div className="mt-4 flex gap-2">
         {!done && (
           <Button className="flex-1" onClick={onPay}>
             Registrar pago
@@ -79,7 +81,7 @@ function DebtCard({ debt, onPay, onEdit }: { debt: Debt; onPay: () => void; onEd
         )}
       </div>
       {showPayments && payments && (
-        <ul className="mt-3 divide-y divide-slate-100 text-sm dark:divide-slate-800">
+        <ul className="mt-3 divide-y divide-line text-sm">
           {payments.map((p) => (
             <li key={p.id} className="flex items-center justify-between py-2">
               <span>{shortDate(p.date)}</span>
@@ -87,7 +89,7 @@ function DebtCard({ debt, onPay, onEdit }: { debt: Debt; onPay: () => void; onEd
                 <span className="num font-semibold">{formatMoney(p.amountCents)}</span>
                 <button
                   type="button"
-                  className="text-xs font-semibold text-red-600 dark:text-red-400"
+                  className="text-xs font-semibold text-danger"
                   onClick={async () => {
                     if (!window.confirm('¿Borrar este pago? El saldo de la deuda volverá a subir.')) return
                     try {
@@ -118,18 +120,19 @@ function ResultColumn({ title, months, interest, savings, feasible, highlight }:
   highlight?: boolean
 }) {
   return (
-    <div className={`rounded-xl p-3 ${highlight ? 'bg-green-50 ring-2 ring-green-600 dark:bg-green-500/10' : 'bg-slate-50 dark:bg-slate-800/60'}`}>
-      <p className="text-xs font-bold text-slate-600 uppercase dark:text-slate-300">{title}</p>
+    <div className={`rounded-2xl p-3 ${highlight ? 'bg-accent-soft ring-2 ring-accent' : 'bg-subtle'}`}>
+      <p className="text-xs font-bold text-muted">{title}</p>
+      {highlight && <p className="mt-1 inline-block rounded-full bg-accent px-2 py-px text-[10px] font-bold text-white dark:text-bg">Recomendada</p>}
       {feasible ? (
         <>
-          <p className="mt-1 text-sm font-bold capitalize">{monthLabel(addMonths(currentMonthKey(), months))}</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">{months} meses</p>
-          <p className="num mt-2 text-xs text-slate-500 dark:text-slate-400">Interés</p>
-          <p className="num text-sm font-semibold">{formatMoney(interest)}</p>
-          {savings !== null && savings > 0 && <p className="num mt-1 text-xs font-semibold text-green-700 dark:text-green-400">Ahorras {formatMoney(savings)}</p>}
+          <p className="mt-1.5 text-sm leading-tight font-extrabold capitalize">{monthLabel(addMonths(currentMonthKey(), months))}</p>
+          <p className="text-xs text-muted">{months} meses</p>
+          <p className="num mt-2 text-xs text-muted">Interés</p>
+          <p className="num text-sm font-bold">{formatMoney(interest)}</p>
+          {savings !== null && savings > 0 && <p className="num mt-1 text-xs font-semibold text-accent">Ahorras {formatMoney(savings)}</p>}
         </>
       ) : (
-        <p className="mt-1 text-sm font-semibold text-red-600 dark:text-red-400">No terminas nunca</p>
+        <p className="mt-1 text-sm font-semibold text-danger">No terminas nunca</p>
       )}
     </div>
   )
@@ -140,11 +143,11 @@ function PayoffOrder({ result }: { result: StrategyResult }) {
     <ol className="space-y-2">
       {result.payoffs.map((p, i) => (
         <li key={String(p.id)} className="flex items-center gap-3 text-sm">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white dark:bg-white dark:text-slate-900">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-on-primary">
             {i + 1}
           </span>
           <span className="flex-1">{p.creditor}</span>
-          <span className="text-slate-500 capitalize dark:text-slate-400">{monthLabel(addMonths(currentMonthKey(), p.month))}</span>
+          <span className="font-semibold text-muted capitalize">{monthLabel(addMonths(currentMonthKey(), p.month))}</span>
         </li>
       ))}
     </ol>
@@ -204,14 +207,15 @@ function Simulator({ debts, settings }: { debts: Debt[]; settings: Settings }) {
         />
       </div>
 
-      <div className="mt-4 rounded-xl bg-green-50 p-3.5 text-sm text-green-900 dark:bg-green-500/10 dark:text-green-100">
+      <div className="mt-4 rounded-2xl bg-accent-soft p-4 text-sm text-accent-ink">
         <p className="font-bold">Recomendación: {STRATEGY_LABEL[c.recommended]}</p>
         <p className="mt-1">{c.reason}</p>
       </div>
 
       {problems.length > 0 && (
-        <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-200">
-          ⛔ La cuota de {problems.map((p) => p.creditor).join(', ')} no cubre ni el interés del mes: esa deuda crece sola. Atácala o negocia la cuota.
+        <p role="alert" className="mt-3 flex items-start gap-3 rounded-2xl bg-danger-soft p-4 text-sm font-semibold text-danger-ink">
+          <AlertOctagon width={20} height={20} className="mt-px shrink-0" />
+          <span>La cuota de {problems.map((p) => p.creditor).join(', ')} no cubre ni el interés del mes: esa deuda crece sola. Atácala o negocia la cuota.</span>
         </p>
       )}
 
@@ -226,16 +230,19 @@ function Simulator({ debts, settings }: { debts: Debt[]; settings: Settings }) {
               { value: 'snowball', label: 'Bola de nieve' },
             ]}
           />
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-2 text-xs text-muted">
             {view === 'avalanche' ? 'Primero la tasa más alta: pagas menos interés.' : 'Primero el saldo más chico: ganas impulso rápido.'}
           </p>
         </div>
       )}
       {target && (
-        <div className="mt-3 rounded-xl bg-slate-50 p-3.5 text-sm dark:bg-slate-800/60">
-          <p className="font-bold">🎯 Ataca primero: {target.debt.creditor}</p>
-          <p className="mt-1 text-slate-600 dark:text-slate-300">{target.reason}</p>
-          <p className="mt-1 text-slate-600 dark:text-slate-300">
+        <div className="mt-3 rounded-2xl bg-subtle p-3.5 text-sm">
+          <p className="flex items-center gap-2 font-bold">
+            <TargetIcon width={18} height={18} className="text-wine" />
+            Ataca primero: {target.debt.creditor}
+          </p>
+          <p className="mt-1 text-ink-2">{target.reason}</p>
+          <p className="mt-1 text-ink-2">
             Paga el mínimo en todas las demás y pon {formatMoney(extra)} extra aquí. Cuando la termines, su cuota pasa a la siguiente.
           </p>
         </div>
@@ -261,17 +268,22 @@ export function Deudas({ settings }: { settings: Settings }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-end justify-between pt-2">
-        <div>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Total que debes</p>
-          <p className="num text-4xl font-extrabold">{formatMoney(total)}</p>
-          {active.length > 0 && <p className="num text-sm text-slate-500 dark:text-slate-400">Cuotas mínimas: {formatMoney(minTotal)} al mes</p>}
-        </div>
-        <Button onClick={() => setSheet({ type: 'new' })}>+ Deuda</Button>
-      </div>
+      <PageHeader title="Deudas" subtitle="Tu plan para quedar libre" action={<Button onClick={() => setSheet({ type: 'new' })}>+ Deuda</Button>} />
+
+      <section className="hero-glow rounded-[28px] p-6 text-hero-ink shadow-xl">
+        <p className="text-sm font-semibold text-hero-muted">Total que debes</p>
+        <p className="num mt-1 text-[40px] leading-none font-extrabold tracking-tight">{formatMoney(total)}</p>
+        {active.length > 0 ? (
+          <p className="num mt-3 text-sm text-hero-muted">
+            {active.length} {active.length === 1 ? 'deuda activa' : 'deudas activas'} · cuotas mínimas {formatMoney(minTotal)} al mes
+          </p>
+        ) : (
+          <p className="mt-3 text-sm text-hero-muted">Sin deudas activas.</p>
+        )}
+      </section>
 
       {debts.length === 0 ? (
-        <EmptyState title="Todavía no registras deudas">
+        <EmptyState title="Todavía no registras deudas" icon={<FlagIcon width={24} height={24} />}>
           Agrega cada deuda con su saldo, cuota mínima y tasa anual. Te diré cuál atacar primero y cuándo quedas libre.
         </EmptyState>
       ) : (
@@ -279,9 +291,11 @@ export function Deudas({ settings }: { settings: Settings }) {
           {active.length > 0 && <Simulator key={settings.debtExtraCents} debts={debts} settings={settings} />}
           {active.length === 0 && (
             <Card className="text-center">
-              <p className="text-2xl">🎉</p>
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+                <CheckCircle width={26} height={26} />
+              </div>
               <p className="font-bold">¡Estás libre de deudas!</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Ahora pon ese dinero en tu fondo de emergencia (pestaña Plan).</p>
+              <p className="mt-1 text-sm text-muted">Ahora pon ese dinero en tu fondo de emergencia (pestaña Plan).</p>
             </Card>
           )}
           {sorted.map((d) => (

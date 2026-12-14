@@ -1,23 +1,37 @@
+import type { ComponentType, SVGProps } from 'react'
 import type { BudgetAlert } from '../lib/budget'
+import { AlertOctagon, AlertTriangle, CheckCircle, InfoCircle } from './icons'
 
 const STYLE: Record<BudgetAlert['level'], string> = {
-  danger: 'bg-red-50 text-red-800 ring-red-200 dark:bg-red-500/10 dark:text-red-200 dark:ring-red-500/30',
-  warning: 'bg-amber-50 text-amber-900 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-500/30',
-  success: 'bg-green-50 text-green-800 ring-green-200 dark:bg-green-500/10 dark:text-green-200 dark:ring-green-500/30',
-  info: 'bg-slate-100 text-slate-800 ring-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700',
+  danger: 'bg-danger-soft text-danger-ink',
+  warning: 'bg-warn-soft text-warn-ink',
+  success: 'bg-accent-soft text-accent-ink',
+  info: 'bg-subtle text-ink-2',
 }
-const ICON: Record<BudgetAlert['level'], string> = { danger: '⛔', warning: '⚠️', success: '✅', info: 'ℹ️' }
+const ICON: Record<BudgetAlert['level'], ComponentType<SVGProps<SVGSVGElement>>> = {
+  danger: AlertOctagon,
+  warning: AlertTriangle,
+  success: CheckCircle,
+  info: InfoCircle,
+}
 
 export function Alerts({ alerts }: { alerts: BudgetAlert[] }) {
   if (alerts.length === 0) return null
   return (
     <ul className="space-y-2">
-      {alerts.map((a, i) => (
-        <li key={i} role={a.level === 'danger' ? 'alert' : undefined} className={`flex gap-2 rounded-xl px-3.5 py-3 text-sm font-medium ring-1 ${STYLE[a.level]}`}>
-          <span aria-hidden>{ICON[a.level]}</span>
-          <span>{a.message}</span>
-        </li>
-      ))}
+      {alerts.map((a, i) => {
+        const Icon = ICON[a.level]
+        return (
+          <li
+            key={i}
+            role={a.level === 'danger' ? 'alert' : undefined}
+            className={`animate-rise flex items-start gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold ${STYLE[a.level]}`}
+          >
+            <Icon width={20} height={20} className="mt-px shrink-0" />
+            <span>{a.message}</span>
+          </li>
+        )
+      })}
     </ul>
   )
 }

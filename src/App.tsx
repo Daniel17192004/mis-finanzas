@@ -9,7 +9,7 @@ import { BottomNav, type Tab } from './components/BottomNav'
 import { Sheet } from './components/Sheet'
 import { ExpenseForm } from './components/ExpenseForm'
 import { Toaster } from './components/Toaster'
-import { PlusIcon } from './components/icons'
+import { LogoMark, PlusIcon } from './components/icons'
 import { Inicio } from './pages/Inicio'
 import { Gastos } from './pages/Gastos'
 import { Deudas } from './pages/Deudas'
@@ -79,14 +79,15 @@ export default function App() {
   if (initError) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-lg items-center p-6 text-center">
-        <p className="font-semibold text-red-600">{initError}</p>
+        <p className="font-semibold text-danger">{initError}</p>
       </main>
     )
   }
   if (!ready || !settings) {
     return (
-      <main className="flex min-h-dvh items-center justify-center" aria-busy="true">
-        <p className="text-slate-500">Cargando…</p>
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-4" aria-busy="true">
+        <LogoMark width={64} height={64} className="animate-fade rounded-2xl shadow-xl" />
+        <p className="text-sm font-semibold text-muted">Mis Finanzas</p>
       </main>
     )
   }
@@ -105,7 +106,7 @@ export default function App() {
         type="button"
         onClick={() => setAdding(true)}
         aria-label="Registrar gasto"
-        className="fixed right-5 z-40 flex h-16 w-16 items-center justify-center rounded-full bg-slate-900 text-white shadow-xl shadow-slate-900/30 active:scale-95 dark:bg-white dark:text-slate-900"
+        className="fixed right-5 z-40 flex h-16 w-16 items-center justify-center rounded-[22px] bg-accent text-white shadow-xl shadow-[#56652a]/35 transition active:scale-95 dark:text-bg"
         style={{ bottom: 'calc(env(safe-area-inset-bottom) + 76px)' }}
       >
         <PlusIcon width={30} height={30} />

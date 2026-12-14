@@ -2,37 +2,164 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --color-need: #2563eb;
-  --color-need-soft: #dbeafe;
-  --color-want: #ea580c;
-  --color-want-soft: #ffedd5;
-  --color-save: #16a34a;
-  --color-save-soft: #dcfce7;
+/*
+ * Paleta "Mis Finanzas": blanco, verde olivo, borgoña y negro.
+ * Todo color de la interfaz sale de estas variables, así el modo claro
+ * y el oscuro se mantienen coherentes.
+ */
+:root {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --subtle: #f0eee8;
+  --line: #e5e2d9;
+  --ink: #151513;
+  --ink-2: #45443f;
+  --muted: #74726a;
+  --faint: #a19f96;
+
+  --accent: #56652a;
+  --accent-strong: #46531f;
+  --accent-soft: #edf0e2;
+  --accent-ink: #3d4820;
+
+  --wine: #7a1f2e;
+  --wine-soft: #f6e8ea;
+  --wine-ink: #661a27;
+
+  --danger: #b42318;
+  --danger-soft: #fbebe9;
+  --danger-ink: #7f1d16;
+  --warn: #a16207;
+  --warn-soft: #fbf3e1;
+  --warn-ink: #6b4405;
+
+  --need: #2b2b27;
+  --want: #7a1f2e;
+  --save: #5f6f2c;
+  --need-soft: #ecebe5;
+  --want-soft: #f6e8ea;
+  --save-soft: #edf0e2;
+  --need-ink: #2b2b27;
+  --want-ink: #7a1f2e;
+  --save-ink: #46531f;
+
+  --hero: #151513;
+  --hero-ink: #f5f3ec;
+  --hero-muted: #a9a69c;
+  --primary: #151513;
+  --on-primary: #ffffff;
+
+  color-scheme: light;
+  -webkit-tap-highlight-color: transparent;
 }
 
-:root {
-  -webkit-tap-highlight-color: transparent;
-  color-scheme: light;
-}
-:root.dark {
+.dark {
+  --bg: #0c0c0b;
+  --surface: #161614;
+  --subtle: #1f1e1b;
+  --line: #2b2a26;
+  --ink: #f3f1ea;
+  --ink-2: #cbc8be;
+  --muted: #9b988e;
+  --faint: #6f6d65;
+
+  --accent: #a9ba6c;
+  --accent-strong: #bccb83;
+  --accent-soft: #222814;
+  --accent-ink: #c8d59c;
+
+  --wine: #c95e70;
+  --wine-soft: #2d1418;
+  --wine-ink: #e6a6b0;
+
+  --danger: #f2735f;
+  --danger-soft: #2e1310;
+  --danger-ink: #f7b6aa;
+  --warn: #e1b257;
+  --warn-soft: #2a2110;
+  --warn-ink: #edcd8a;
+
+  --need: #d8d4c8;
+  --want: #c95e70;
+  --save: #9db159;
+  --need-soft: #26251f;
+  --want-soft: #2d1418;
+  --save-soft: #222814;
+  --need-ink: #e8e4d9;
+  --want-ink: #e6a6b0;
+  --save-ink: #c8d59c;
+
+  --hero: #171913;
+  --hero-ink: #f3f1ea;
+  --hero-muted: #9b988e;
+  --primary: #f3f1ea;
+  --on-primary: #151513;
+
   color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Manrope Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-wine: var(--wine);
+  --color-wine-soft: var(--wine-soft);
+  --color-wine-ink: var(--wine-ink);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-ink: var(--danger-ink);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-ink: var(--warn-ink);
+
+  --color-need: var(--need);
+  --color-want: var(--want);
+  --color-save: var(--save);
+  --color-need-soft: var(--need-soft);
+  --color-want-soft: var(--want-soft);
+  --color-save-soft: var(--save-soft);
+  --color-need-ink: var(--need-ink);
+  --color-want-ink: var(--want-ink);
+  --color-save-ink: var(--save-ink);
+
+  --color-hero: var(--hero);
+  --color-hero-ink: var(--hero-ink);
+  --color-hero-muted: var(--hero-muted);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
 }
 
 html,
 body {
-  @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+  background: var(--bg);
+  color: var(--ink);
   overscroll-behavior-y: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
-  font-feature-settings: 'tnum' 1;
+  font-family: var(--font-sans);
+  font-feature-settings: 'tnum' 1, 'cv11' 1;
+  letter-spacing: -0.005em;
 }
 
 /* Números tabulares para que los montos no "bailen" */
 .num {
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 
 .pt-safe {
@@ -47,6 +174,22 @@ input,
 select,
 textarea {
   font-size: 16px;
+}
+
+/* Barra "te pasaste": rayas diagonales para que no dependa solo del color */
+.bar-over {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--danger) 0 6px,
+    color-mix(in srgb, var(--danger) 78%, #000) 6px 12px
+  );
+}
+
+.hero-glow {
+  background:
+    radial-gradient(70% 60% at 100% 0%, color-mix(in srgb, var(--accent) 24%, transparent) 0%, transparent 100%),
+    radial-gradient(60% 50% at 0% 100%, color-mix(in srgb, var(--wine) 14%, transparent) 0%, transparent 100%),
+    var(--hero);
 }
 
 @keyframes sheet-in {
@@ -65,15 +208,29 @@ textarea {
     opacity: 1;
   }
 }
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 .animate-sheet {
-  animation: sheet-in 0.22s ease-out;
+  animation: sheet-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .animate-fade {
   animation: fade-in 0.18s ease-out;
 }
+.animate-rise {
+  animation: rise-in 0.28s ease-out both;
+}
 @media (prefers-reduced-motion: reduce) {
   .animate-sheet,
-  .animate-fade {
+  .animate-fade,
+  .animate-rise {
     animation: none;
   }
 }

@@ -8,7 +8,7 @@ export function useApplyTheme(theme: Theme | undefined): void {
     const apply = () => {
       const dark = theme === 'dark' || ((theme ?? 'system') === 'system' && media.matches)
       document.documentElement.classList.toggle('dark', dark)
-      const color = dark ? '#0f172a' : '#f8fafc'
+      const color = dark ? '#0c0c0b' : '#f6f5f1'
       document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', color))
     }
     apply()

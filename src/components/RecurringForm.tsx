@@ -71,7 +71,7 @@ export function RecurringForm({ item, currentMonth, onDone }: { item?: Recurring
         </Field>
       </div>
       <div>
-        <p className="mb-1 text-sm font-medium text-slate-600 dark:text-slate-300">Categoría</p>
+        <p className="mb-1 text-sm font-medium text-ink-2">Categoría</p>
         <Segmented ariaLabel="Categoría" value={category} options={categoryOptions} onChange={setCategory} />
       </div>
       {editing && (

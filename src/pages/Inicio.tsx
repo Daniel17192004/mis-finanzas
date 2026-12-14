@@ -10,17 +10,28 @@ import { Alerts } from '../components/Alerts'
 import { BudgetBars } from '../components/BudgetBars'
 import { CategoryDonut, HistoryBars } from '../components/Charts'
 import { MonthSwitcher } from '../components/MonthSwitcher'
-import { Card, ProgressBar, SectionTitle, Stat } from '../components/ui'
+import { ArrowDownRight, ArrowUpRight, ChevronRight, FlagIcon } from '../components/icons'
+import { CAT_STYLE } from '../components/catStyle'
+import { Card, LinkButton, PageHeader, ProgressBar, SectionTitle } from '../components/ui'
 import type { Tab } from '../components/BottomNav'
+
+function greeting(now = new Date()): string {
+  const h = now.getHours()
+  if (h < 12) return 'Buenos días'
+  if (h < 19) return 'Buenas tardes'
+  return 'Buenas noches'
+}
 
 /** Diferencia contra el mes anterior. Gastar más es malo, salvo en deudas y ahorro. */
 function Delta({ cents, goodWhenUp = false }: { cents: number; goodWhenUp?: boolean }) {
-  if (cents === 0) return <span className="text-slate-500 dark:text-slate-400">igual</span>
+  if (cents === 0) return <span className="text-muted">Igual</span>
   const more = cents > 0
   const good = more === goodWhenUp
+  const Icon = more ? ArrowUpRight : ArrowDownRight
   return (
-    <span className={good ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
-      {more ? '▲' : '▼'} {formatMoney(Math.abs(cents))}
+    <span className={`inline-flex items-center gap-1 font-bold ${good ? 'text-accent' : 'text-danger'}`}>
+      <Icon width={15} height={15} strokeWidth={2.4} />
+      {formatMoney(Math.abs(cents))}
     </span>
   )
 }
@@ -46,42 +57,41 @@ export function Inicio({
   const overview = debts ? debtOverview(debts.map((d) => ({ ...d, id: d.id! })), settings.debtExtraCents, currentMonthKey()) : undefined
   const cmp = prev ? compareMonthSummaries(s, prev) : undefined
   const hasPrevData = prev && (prev.spentCents > 0 || prev.netCents > 0)
+  const negative = s.availableCents < 0
 
   return (
     <div className="space-y-4">
+      <PageHeader subtitle={greeting()} title="Tu resumen" />
       <MonthSwitcher month={month} onChange={onMonthChange} />
 
-      <Card className="bg-gradient-to-br from-slate-900 to-slate-800 text-white ring-0 dark:from-slate-800 dark:to-slate-900">
-        <p className="text-sm font-medium text-slate-300">Disponible este mes</p>
-        <p className={`num mt-1 text-4xl font-extrabold tracking-tight ${s.availableCents < 0 ? 'text-red-300' : ''}`}>
+      <section className="hero-glow animate-rise relative overflow-hidden rounded-[28px] p-6 text-hero-ink shadow-xl ring-1 ring-black/5 dark:ring-white/5">
+        <p className="text-sm font-semibold text-hero-muted">Disponible este mes</p>
+        <p className={`num mt-1 text-[44px] leading-none font-extrabold tracking-tight ${negative ? 'text-[#f2a093]' : ''}`}>
           {formatMoney(s.availableCents)}
         </p>
-        <div className="mt-4">
-          <ProgressBar ratio={s.spentRatio} colorClass="bg-white" over={s.spentRatio > 1} />
-          <p className="num mt-1.5 text-xs text-slate-300">{formatPercent(s.spentRatio)} gastado</p>
+        <div className="mt-6">
+          <div className="mb-2 flex justify-between text-xs font-semibold text-hero-muted">
+            <span className="num">{formatPercent(s.spentRatio)} gastado</span>
+            <span className="num">{formatPercent(Math.max(0, 1 - s.spentRatio))} libre</span>
+          </div>
+          <ProgressBar ratio={s.spentRatio} colorClass="bg-[#a9ba6c]" over={s.spentRatio > 1} track="bg-white/12" />
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/10 pt-3">
+        <div className="mt-6 grid grid-cols-2 gap-4 border-t border-white/10 pt-5">
           <div>
-            <p className="text-xs text-slate-400 uppercase">Neto del mes</p>
-            <p className="num text-xl font-bold">{formatMoney(s.netCents)}</p>
+            <p className="text-xs font-semibold text-hero-muted">Neto del mes</p>
+            <p className="num mt-0.5 text-xl font-extrabold">{formatMoney(s.netCents)}</p>
           </div>
           <div>
-            <p className="text-xs text-slate-400 uppercase">Gastado</p>
-            <p className="num text-xl font-bold">{formatMoney(s.spentCents)}</p>
+            <p className="text-xs font-semibold text-hero-muted">Gastado</p>
+            <p className="num mt-0.5 text-xl font-extrabold">{formatMoney(s.spentCents)}</p>
           </div>
         </div>
-      </Card>
+      </section>
 
       <Alerts alerts={s.alerts} />
 
       <Card>
-        <SectionTitle
-          action={
-            <button type="button" onClick={() => goTo('plan')} className="text-sm font-semibold text-need dark:text-blue-400">
-              Editar
-            </button>
-          }
-        >
+        <SectionTitle action={<LinkButton onClick={() => goTo('plan')}>Editar</LinkButton>} subtitle="Cómo va tu presupuesto del mes">
           Tu regla {settings.rule.necesidad}-{settings.rule.gusto}-{settings.rule.deuda_ahorro}
         </SectionTitle>
         <BudgetBars budgets={s.budgets} />
@@ -93,28 +103,37 @@ export function Inicio({
       </Card>
 
       <Card>
-        <SectionTitle>Deudas</SectionTitle>
+        <SectionTitle action={overview && overview.count > 0 ? <LinkButton onClick={() => goTo('deudas')}>Ver plan</LinkButton> : undefined}>
+          Deudas
+        </SectionTitle>
         {!overview || overview.count === 0 ? (
-          <div className="text-sm text-slate-600 dark:text-slate-300">
-            <p>No tienes deudas registradas.</p>
-            <button type="button" onClick={() => goTo('deudas')} className="mt-2 font-semibold text-need dark:text-blue-400">
-              Agregar mis deudas →
-            </button>
-          </div>
+          <button type="button" onClick={() => goTo('deudas')} className="flex w-full items-center gap-3 rounded-2xl bg-subtle p-4 text-left active:bg-line">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+              <FlagIcon width={20} height={20} />
+            </span>
+            <span className="flex-1">
+              <span className="block font-bold">Agrega tus deudas</span>
+              <span className="text-sm text-muted">Te digo cuál atacar primero y cuándo quedas libre.</span>
+            </span>
+            <ChevronRight width={18} height={18} className="text-faint" />
+          </button>
         ) : (
-          <button type="button" onClick={() => goTo('deudas')} className="grid w-full grid-cols-2 gap-3 text-left">
-            <Stat label="Total que debes" value={formatMoney(overview.totalCents)} />
+          <button type="button" onClick={() => goTo('deudas')} className="grid w-full grid-cols-2 gap-4 text-left">
             <div>
-              <p className="text-xs font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400">Libre de deudas</p>
+              <p className="text-xs font-semibold text-muted">Total que debes</p>
+              <p className="num mt-0.5 text-2xl font-extrabold text-wine">{formatMoney(overview.totalCents)}</p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-muted">Libre de deudas</p>
               {overview.freedomMonth ? (
                 <>
-                  <p className="mt-0.5 text-lg font-bold text-green-700 capitalize dark:text-green-400">{monthLabel(overview.freedomMonth)}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-xl font-extrabold text-accent capitalize">{monthLabel(overview.freedomMonth)}</p>
+                  <p className="text-xs text-muted">
                     {overview.months} {overview.months === 1 ? 'mes' : 'meses'} · {STRATEGY_LABEL[overview.strategy]}
                   </p>
                 </>
               ) : (
-                <p className="mt-0.5 text-sm font-semibold text-red-600 dark:text-red-400">Con estos pagos no terminas. Revisa tus cuotas.</p>
+                <p className="mt-0.5 text-sm font-bold text-danger">Con estos pagos no terminas. Revisa tus cuotas.</p>
               )}
             </div>
           </button>
@@ -122,34 +141,33 @@ export function Inicio({
       </Card>
 
       <Card>
-        <SectionTitle>Últimos 6 meses</SectionTitle>
+        <SectionTitle subtitle="Gasto por categoría">Últimos 6 meses</SectionTitle>
         {history ? <HistoryBars data={history} /> : <div className="h-52" />}
       </Card>
 
       <Card>
-        <SectionTitle>
-          Contra {monthLabel(prevMonth(month))}
-        </SectionTitle>
+        <SectionTitle>Contra {monthLabel(prevMonth(month))}</SectionTitle>
         {!cmp || !hasPrevData ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">No hay datos del mes anterior para comparar.</p>
+          <p className="text-sm text-muted">No hay datos del mes anterior para comparar.</p>
         ) : (
-          <ul className="num space-y-2 text-sm">
-            <li className="flex justify-between font-semibold">
+          <ul className="num divide-y divide-line text-sm">
+            <li className="flex justify-between py-2.5 font-bold">
               <span>Gasto total</span>
               <Delta cents={cmp.spentDeltaCents} />
             </li>
             {CATEGORIES.map((c) => (
-              <li key={c} className="flex justify-between">
-                <span className="text-slate-600 dark:text-slate-300">{CATEGORY_LABEL[c]}</span>
+              <li key={c} className="flex justify-between py-2.5">
+                <span className="flex items-center gap-2 text-ink-2">
+                  <span className={`h-2 w-2 rounded-full ${CAT_STYLE[c].dot}`} />
+                  {CATEGORY_LABEL[c]}
+                </span>
                 <Delta cents={cmp.byCategory[c]} goodWhenUp={c === 'deuda_ahorro'} />
               </li>
             ))}
             {cmp.netDeltaCents !== 0 && (
-              <li className="flex justify-between border-t border-slate-100 pt-2 dark:border-slate-800">
-                <span className="text-slate-600 dark:text-slate-300">Ingreso neto</span>
-                <span className={cmp.netDeltaCents > 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
-                  {cmp.netDeltaCents > 0 ? '▲' : '▼'} {formatMoney(Math.abs(cmp.netDeltaCents))}
-                </span>
+              <li className="flex justify-between py-2.5">
+                <span className="text-ink-2">Ingreso neto</span>
+                <Delta cents={cmp.netDeltaCents} goodWhenUp />
               </li>
             )}
           </ul>

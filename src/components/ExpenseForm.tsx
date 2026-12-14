@@ -98,7 +98,7 @@ export function ExpenseForm({ expense, onDone }: { expense?: Expense; onDone: ()
   if (linked && expense) {
     return (
       <div className="space-y-4">
-        <p className="text-sm text-slate-600 dark:text-slate-300">
+        <p className="text-sm text-ink-2">
           <strong>{expense.concept}</strong> se creó automáticamente desde{' '}
           {expense.debtPaymentId !== undefined ? 'la sección Deudas' : 'tu fondo de emergencia'}. Para cambiar el monto, bórralo y
           regístralo de nuevo.
@@ -154,7 +154,7 @@ export function ExpenseForm({ expense, onDone }: { expense?: Expense; onDone: ()
       )}
 
       <div>
-        <p className="mb-1 text-sm font-medium text-slate-600 dark:text-slate-300">Categoría</p>
+        <p className="mb-1 text-sm font-medium text-ink-2">Categoría</p>
         <Segmented ariaLabel="Categoría" value={category} options={categoryOptions} onChange={setCategory} />
       </div>
 
@@ -163,9 +163,9 @@ export function ExpenseForm({ expense, onDone }: { expense?: Expense; onDone: ()
           <TextInput type="date" value={date} onChange={(e) => setDate(e.target.value)} invalid={!!errors.date} />
         </Field>
         <div>
-          <p className="mb-1 text-sm font-medium text-slate-600 dark:text-slate-300">Tipo</p>
+          <p className="mb-1 text-sm font-medium text-ink-2">Tipo</p>
           {isRecurringInstance ? (
-            <p className="rounded-xl bg-slate-100 px-3 py-3 text-sm dark:bg-slate-800">Fijo (se repite)</p>
+            <p className="rounded-2xl bg-subtle px-3 py-3 text-sm">Fijo (se repite)</p>
           ) : (
             <Segmented
               ariaLabel="Tipo de gasto"
@@ -180,10 +180,10 @@ export function ExpenseForm({ expense, onDone }: { expense?: Expense; onDone: ()
         </div>
       </div>
       {kind === 'fijo' && !editing && (
-        <p className="-mt-2 text-xs text-slate-500 dark:text-slate-400">Se registrará solo cada mes, el mismo día.</p>
+        <p className="-mt-2 text-xs text-muted">Se registrará solo cada mes, el mismo día.</p>
       )}
       {isRecurringInstance && (
-        <p className="-mt-2 text-xs text-slate-500 dark:text-slate-400">
+        <p className="-mt-2 text-xs text-muted">
           Este cambio aplica solo a este mes. Para los meses siguientes, edítalo en “Gastos fijos”.
         </p>
       )}

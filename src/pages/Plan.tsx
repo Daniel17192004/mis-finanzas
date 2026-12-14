@@ -13,7 +13,7 @@ import { CATEGORIES, CATEGORY_LABEL, DEFAULT_RULE, type BudgetRule } from '../li
 import { validateAmount, validateDate, validateInteger, validateText } from '../lib/validation'
 import { CAT_STYLE } from '../components/catStyle'
 import { Sheet } from '../components/Sheet'
-import { Button, Card, Field, MoneyInput, ProgressBar, SectionTitle, Segmented, Stat, TextInput } from '../components/ui'
+import { Button, Card, Field, MoneyInput, PageHeader, ProgressBar, SectionTitle, Segmented, Stat, TextInput } from '../components/ui'
 import { showToast, toastError } from '../components/toast'
 
 // ---------------- Ingresos ----------------
@@ -60,7 +60,7 @@ function IncomeEditor({ settings, month }: { settings: Settings; month: string }
       <Field label="Sueldo bruto mensual" error={errors.gross}>
         <MoneyInput value={gross} onChange={(e) => setGross(e.target.value)} invalid={!!errors.gross} />
       </Field>
-      <p className="text-sm font-medium text-slate-600 dark:text-slate-300">Descuentos</p>
+      <p className="text-sm font-medium text-ink-2">Descuentos</p>
       {deductions.map((d, i) => (
         <div key={i} className="grid grid-cols-[1fr_7.5rem_auto] items-start gap-2">
           <Field label="Concepto" error={errors[`l${i}`]}>
@@ -82,23 +82,23 @@ function IncomeEditor({ settings, month }: { settings: Settings; month: string }
             type="button"
             aria-label={`Quitar ${d.label || 'descuento'}`}
             onClick={() => setDeductions(deductions.filter((_, j) => j !== i))}
-            className="mt-7 flex h-11 w-11 items-center justify-center rounded-xl text-xl text-slate-400 active:bg-slate-100 dark:active:bg-slate-800"
+            className="mt-7 flex h-11 w-11 items-center justify-center rounded-2xl text-xl text-faint active:bg-subtle"
           >
             ×
           </button>
         </div>
       ))}
-      <button type="button" onClick={() => setDeductions([...deductions, { label: '', amount: '' }])} className="text-sm font-semibold text-need dark:text-blue-400">
+      <button type="button" onClick={() => setDeductions([...deductions, { label: '', amount: '' }])} className="text-sm font-semibold text-accent">
         + Agregar descuento
       </button>
-      <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+      <div className="flex items-center justify-between rounded-2xl bg-subtle p-3">
         <span className="text-sm">Neto (sin extras)</span>
         <span className="num text-xl font-bold">{formatMoney(preview.netCents)}</span>
       </div>
       <Button type="submit" className="w-full">
         Guardar ingreso
       </Button>
-      <p className="text-xs text-slate-500 dark:text-slate-400">Se aplica a {monthLabel(month)} y a los meses siguientes. Los meses anteriores no cambian.</p>
+      <p className="text-xs text-muted">Se aplica a {monthLabel(month)} y a los meses siguientes. Los meses anteriores no cambian.</p>
     </form>
   )
 }
@@ -132,17 +132,17 @@ function ExtraIncomes({ month }: { month: string }) {
   return (
     <div>
       {extras && extras.length > 0 ? (
-        <ul className="mb-3 divide-y divide-slate-100 dark:divide-slate-800">
+        <ul className="mb-3 divide-y divide-line">
           {extras.map((x) => (
             <li key={x.id} className="flex items-center justify-between gap-2 py-2 text-sm">
               <span>
-                {x.concept} <span className="text-slate-500 dark:text-slate-400">· {shortDate(x.date)}</span>
+                {x.concept} <span className="text-muted">· {shortDate(x.date)}</span>
               </span>
               <span className="flex items-center gap-3">
-                <span className="num font-semibold text-green-700 dark:text-green-400">+{formatMoney(x.amountCents)}</span>
+                <span className="num font-semibold text-accent">+{formatMoney(x.amountCents)}</span>
                 <button
                   type="button"
-                  className="text-xs font-semibold text-red-600 dark:text-red-400"
+                  className="text-xs font-semibold text-danger"
                   onClick={async () => {
                     if (!window.confirm(`¿Borrar “${x.concept}”?`)) return
                     await deleteExtraIncome(db, x.id!).catch(toastError)
@@ -155,7 +155,7 @@ function ExtraIncomes({ month }: { month: string }) {
           ))}
         </ul>
       ) : (
-        <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">Sin ingresos extra este mes.</p>
+        <p className="mb-3 text-sm text-muted">Sin ingresos extra este mes.</p>
       )}
       <Button variant="secondary" className="w-full" onClick={() => setOpen(true)}>
         + Ingreso extra
@@ -226,16 +226,16 @@ function RuleEditor({ settings, netCents }: { settings: Settings; netCents: numb
               className="num pr-7 text-right"
               maxLength={3}
             />
-            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-slate-400">%</span>
+            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-faint">%</span>
           </div>
-          <span className="num text-right text-sm text-slate-600 dark:text-slate-300">{targets ? formatMoney(targets[c]) : '—'}</span>
+          <span className="num text-right text-sm text-ink-2">{targets ? formatMoney(targets[c]) : '—'}</span>
         </div>
       ))}
-      <p className={`num text-sm font-semibold ${sum === 100 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+      <p className={`num text-sm font-semibold ${sum === 100 ? 'text-accent' : 'text-danger'}`}>
         Suma: {sum} % {sum === 100 ? '✓' : '(debe ser 100 %)'}
       </p>
       {error && (
-        <p role="alert" className="text-sm font-medium text-red-600 dark:text-red-400">
+        <p role="alert" className="text-sm font-medium text-danger">
           {error}
         </p>
       )}
@@ -308,27 +308,27 @@ function EmergencyFund({ settings }: { settings: Settings }) {
       </div>
       <div>
         <ProgressBar ratio={p.ratio} colorClass="bg-save" />
-        <p className="num mt-1 text-xs text-slate-500 dark:text-slate-400">
+        <p className="num mt-1 text-xs text-muted">
           {p.done
-            ? '¡Meta cumplida! 🎉'
+            ? '¡Meta cumplida!'
             : `${formatPercent(p.ratio)} · faltan ${formatMoney(p.remainingCents)}${
                 p.monthsToGoal !== null ? ` · ${p.monthsToGoal} ${p.monthsToGoal === 1 ? 'mes' : 'meses'} con tu aporte` : ''
               }`}
         </p>
       </div>
-      <p className="text-xs text-slate-500 dark:text-slate-400">
+      <p className="text-xs text-muted">
         Meta = {settings.emergencyMonths} {settings.emergencyMonths === 1 ? 'mes' : 'meses'} × {formatMoney(basis.essential)} de gastos esenciales
         {basis.hasHistory ? ' (promedio de tus necesidades de los últimos meses).' : ' (tus gastos fijos de necesidad).'}
       </p>
       <div className="grid grid-cols-2 gap-2">
-        <Button className="bg-save! text-white!" onClick={() => setSheet('in')}>
+        <Button variant="accent" onClick={() => setSheet('in')}>
           + Aportar
         </Button>
         <Button variant="secondary" onClick={() => setSheet('out')} disabled={settings.emergencySavedCents <= 0}>
           Retirar
         </Button>
       </div>
-      <form onSubmit={saveConfig} className="space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800" noValidate>
+      <form onSubmit={saveConfig} className="space-y-3 border-t border-line pt-4" noValidate>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Meses de meta" error={errors.months}>
             <TextInput inputMode="numeric" value={monthsText} onChange={(e) => setMonthsText(e.target.value)} invalid={!!errors.months} maxLength={2} />
@@ -342,13 +342,13 @@ function EmergencyFund({ settings }: { settings: Settings }) {
         </Button>
       </form>
       {movements && movements.length > 0 && (
-        <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+        <ul className="divide-y divide-line text-sm">
           {movements.map((m) => (
             <li key={m.id} className="flex justify-between py-2">
               <span>
                 {shortDate(m.date)} · {m.amountCents > 0 ? 'Aporte' : 'Retiro'}
               </span>
-              <span className={`num font-semibold ${m.amountCents > 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+              <span className={`num font-semibold ${m.amountCents > 0 ? 'text-accent' : 'text-danger'}`}>
                 {m.amountCents > 0 ? '+' : '−'}
                 {formatMoney(Math.abs(m.amountCents))}
               </span>
@@ -387,7 +387,7 @@ function FundForm({ kind, available, onDone }: { kind: 'in' | 'out'; available: 
   }
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
-      {kind === 'in' && <p className="text-sm text-slate-600 dark:text-slate-300">El aporte también se registra como gasto en “Deudas y ahorro”.</p>}
+      {kind === 'in' && <p className="text-sm text-ink-2">El aporte también se registra como gasto en “Deudas y ahorro”.</p>}
       <Field label="Monto" error={errors.amount}>
         <MoneyInput autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} invalid={!!errors.amount} className="text-2xl font-bold" />
       </Field>
@@ -447,7 +447,7 @@ function BackupSection() {
 
   return (
     <div className="space-y-2">
-      <p className="mb-2 text-sm text-slate-500 dark:text-slate-400">
+      <p className="mb-2 text-sm text-muted">
         Tus datos viven solo en este teléfono. Descarga un respaldo de vez en cuando (por ejemplo, a iCloud Drive) por si cambias de equipo o
         borras Safari.
       </p>
@@ -476,23 +476,23 @@ export function Plan({ settings }: { settings: Settings }) {
   }, [month, settings.income])
 
   return (
-    <div className="space-y-4 pt-2">
-      <h1 className="text-2xl font-extrabold">Mi plan</h1>
+    <div className="space-y-4">
+      <PageHeader title="Mi plan" subtitle="Ingresos, metas y ajustes" />
 
       <Card>
         <SectionTitle>Ingresos de {monthLabel(month)}</SectionTitle>
         {net && (
-          <div className="mb-4 rounded-xl bg-slate-900 p-4 text-white dark:bg-slate-800">
-            <p className="text-sm text-slate-300">Neto del mes</p>
+          <div className="mb-4 rounded-2xl hero-glow p-5 text-hero-ink">
+            <p className="text-sm text-hero-muted">Neto del mes</p>
             <p className="num text-3xl font-extrabold">{formatMoney(net.netCents)}</p>
-            <p className="num mt-1 text-xs text-slate-400">
+            <p className="num mt-1 text-xs text-faint">
               Bruto {formatMoney(net.grossCents)} − descuentos {formatMoney(net.deductionsCents)}
               {net.extrasCents > 0 ? ` + extras ${formatMoney(net.extrasCents)}` : ''}
             </p>
           </div>
         )}
         <IncomeEditor key={`${month}-${settings.income.grossCents}`} settings={settings} month={month} />
-        <div className="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800">
+        <div className="mt-5 border-t border-line pt-4">
           <p className="mb-2 font-semibold">Ingresos extra</p>
           <ExtraIncomes month={month} />
         </div>
@@ -500,7 +500,7 @@ export function Plan({ settings }: { settings: Settings }) {
 
       <Card>
         <SectionTitle>Regla de presupuesto</SectionTitle>
-        <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
+        <p className="mb-3 text-sm text-muted">
           Cómo repartes tu neto. Por defecto: 70 % necesidades, 20 % gustos y 10 % deudas y ahorro.
         </p>
         <RuleEditor key={JSON.stringify(settings.rule)} settings={settings} netCents={net?.netCents ?? 0} />
@@ -530,7 +530,7 @@ export function Plan({ settings }: { settings: Settings }) {
         />
       </Card>
 
-      <p className="px-2 pb-4 text-center text-xs text-slate-400">
+      <p className="px-2 pb-4 text-center text-xs text-faint">
         Mis Finanzas · Sin cuentas ni servidores: nada sale de tu teléfono.
       </p>
     </div>

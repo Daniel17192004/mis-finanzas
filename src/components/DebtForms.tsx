@@ -101,7 +101,7 @@ export function PaymentForm({ debt, onDone }: { debt: Debt; onDone: () => void }
     if (a.value > debt.balanceCents && !window.confirm(`El pago es mayor que el saldo (${formatMoney(debt.balanceCents)}). ¿Registrarlo igual?`)) return
     try {
       await addDebtPayment(db, debt.id!, a.value, d.value)
-      showToast(a.value >= debt.balanceCents ? `¡Terminaste de pagar ${debt.creditor}! 🎉` : 'Pago registrado')
+      showToast(a.value >= debt.balanceCents ? `¡Terminaste de pagar ${debt.creditor}!` : 'Pago registrado')
       onDone()
     } catch (err) {
       toastError(err)
@@ -110,7 +110,7 @@ export function PaymentForm({ debt, onDone }: { debt: Debt; onDone: () => void }
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
-      <p className="text-sm text-slate-600 dark:text-slate-300">
+      <p className="text-sm text-ink-2">
         Saldo actual: <strong className="num">{formatMoney(debt.balanceCents)}</strong>. El pago se resta del saldo y se registra como gasto en
         “Deudas y ahorro”.
       </p>
