@@ -1,7 +1,7 @@
 import type { BudgetRule, Category } from '../lib/types'
 import { applyPayment } from '../lib/debts'
 import { dateInMonth, monthOfISO } from '../lib/months'
-import type { Debt, Expense, ExpenseKind, FinanzasDB, IncomeTemplate, RecurringExpense, Settings } from './schema'
+import type { Debt, Expense, ExpenseKind, FinanzasDB, IncomeTemplate, Profile, RecurringExpense, Settings } from './schema'
 
 export class UserError extends Error {}
 
@@ -288,3 +288,55 @@ export async function deleteFundMovement(database: FinanzasDB, id: number): Prom
 }
 
 export type { Expense }
+
+// ---------- Cuestionario de bienvenida ----------
+
+export interface OnboardingInput {
+  profile: Omit<Profile, 'completedAt'>
+  income: IncomeTemplate
+  /** Gastos fijos nuevos (los que ya existían se conservan). */
+  recurring: Omit<RecurringExpense, 'id' | 'active'>[]
+  /** Deudas nuevas (las que ya existían se conservan). */
+  debts: DebtInputForm[]
+  emergencySavedCents: number
+  /** Ajustes sugeridos por el asesor (meses de fondo, aporte mensual, extra a deudas). */
+  settingsPatch?: Partial<Pick<Settings, 'emergencyMonths' | 'emergencyMonthlyCents' | 'debtExtraCents'>>
+}
+
+/** Guarda todo lo respondido en el cuestionario de una sola vez. */
+export async function completeOnboarding(database: FinanzasDB, input: OnboardingInput, currentMonth: string, now: Date = new Date()): Promise<void> {
+  await database.transaction(
+    'rw',
+    [database.settings, database.monthIncomes, database.recurring, database.expenses, database.initializedMonths, database.debts],
+    async () => {
+      await getSettings(database)
+      const income = { grossCents: input.income.grossCents, deductions: input.income.deductions.map((d) => ({ ...d })) }
+      await database.settings.update('app', {
+        income,
+        emergencySavedCents: input.emergencySavedCents,
+        ...input.settingsPatch,
+        profile: { ...input.profile, completedAt: now.toISOString() },
+      })
+      await database.monthIncomes.put({ month: currentMonth, ...income })
+      const monthReady = !!(await database.initializedMonths.get(currentMonth))
+      for (const r of input.recurring) {
+        const id = must(await database.recurring.add({ ...r, active: true }))
+        if (monthReady) {
+          await database.expenses.add({
+            month: currentMonth,
+            date: dateInMonth(currentMonth, r.day),
+            concept: r.concept,
+            amountCents: r.amountCents,
+            category: r.category,
+            kind: 'fijo',
+            recurringId: id,
+            createdAt: now.getTime(),
+          })
+        }
+      }
+      for (const d of input.debts) {
+        await database.debts.add({ ...d, originalBalanceCents: d.balanceCents, createdAt: now.toISOString() })
+      }
+    },
+  )
+}

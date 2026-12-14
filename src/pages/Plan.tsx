@@ -517,6 +517,19 @@ export function Plan({ settings }: { settings: Settings }) {
       </Card>
 
       <Card>
+        <SectionTitle subtitle="Si cambió tu sueldo, tus deudas o tu meta, vuelve a responder para actualizar tu plan.">Asesor financiero</SectionTitle>
+        <Button
+          variant="secondary"
+          className="w-full"
+          onClick={() => {
+            if (window.confirm('¿Responder el cuestionario de nuevo? Tus gastos y deudas se conservan.')) updateSettings(db, { profile: undefined }).catch(toastError)
+          }}
+        >
+          Responder el cuestionario de nuevo
+        </Button>
+      </Card>
+
+      <Card>
         <SectionTitle>Apariencia</SectionTitle>
         <Segmented<Theme>
           ariaLabel="Tema"

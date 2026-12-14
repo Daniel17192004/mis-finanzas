@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Settings } from '../db/schema'
 import { useHistory, useMonthData, usePrevMonthSummary } from '../hooks/data'
@@ -7,6 +8,10 @@ import { currentMonthKey, monthLabel, prevMonth, type MonthKey } from '../lib/mo
 import { CATEGORIES, CATEGORY_LABEL } from '../lib/types'
 import { STRATEGY_LABEL } from '../lib/debts'
 import { Alerts } from '../components/Alerts'
+import { AdvisorReport, ScoreRing } from '../components/Advisor'
+import { Sheet } from '../components/Sheet'
+import { useDiagnosis } from '../hooks/advisor'
+import { HEALTH_LABEL } from '../lib/advisor'
 import { BudgetBars } from '../components/BudgetBars'
 import { CategoryDonut, HistoryBars } from '../components/Charts'
 import { MonthSwitcher } from '../components/MonthSwitcher'
@@ -51,6 +56,8 @@ export function Inicio({
   const prev = usePrevMonthSummary(month, settings)
   const history = useHistory(month, settings)
   const debts = useLiveQuery(() => db.debts.toArray(), [])
+  const diagnosis = useDiagnosis(settings)
+  const [advisorOpen, setAdvisorOpen] = useState(false)
 
   if (!data) return null
   const s = data.summary
@@ -61,7 +68,7 @@ export function Inicio({
 
   return (
     <div className="space-y-4">
-      <PageHeader subtitle={greeting()} title="Tu resumen" />
+      <PageHeader subtitle={settings.profile?.name ? `${greeting()}, ${settings.profile.name}` : greeting()} title="Tu resumen" />
       <MonthSwitcher month={month} onChange={onMonthChange} />
 
       <section className="hero-glow animate-rise relative overflow-hidden rounded-[28px] p-6 text-hero-ink shadow-xl ring-1 ring-black/5 dark:ring-white/5">
@@ -89,6 +96,21 @@ export function Inicio({
       </section>
 
       <Alerts alerts={s.alerts} />
+
+      {diagnosis && (
+        <Card>
+          <SectionTitle action={<LinkButton onClick={() => setAdvisorOpen(true)}>Ver plan</LinkButton>}>Tu asesor</SectionTitle>
+          <button type="button" onClick={() => setAdvisorOpen(true)} className="flex w-full items-center gap-4 text-left">
+            <ScoreRing score={diagnosis.score} level={diagnosis.level} size={64} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold text-muted">Salud financiera: {HEALTH_LABEL[diagnosis.level]}</span>
+              <span className="mt-0.5 block font-bold text-ink">Siguiente paso: {diagnosis.steps[0].title}</span>
+              <span className="mt-0.5 line-clamp-2 block text-sm text-muted">{diagnosis.steps[0].detail}</span>
+            </span>
+            <ChevronRight width={18} height={18} className="shrink-0 text-faint" />
+          </button>
+        </Card>
+      )}
 
       <Card>
         <SectionTitle action={<LinkButton onClick={() => goTo('plan')}>Editar</LinkButton>} subtitle="Cómo va tu presupuesto del mes">
@@ -173,6 +195,12 @@ export function Inicio({
           </ul>
         )}
       </Card>
+
+      {advisorOpen && diagnosis && (
+        <Sheet title="Tu asesor" onClose={() => setAdvisorOpen(false)}>
+          <AdvisorReport d={diagnosis} />
+        </Sheet>
+      )}
     </div>
   )
 }

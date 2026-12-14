@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { FinanzasDB } from './schema'
+import { FinanzasDB, type RecurringExpense } from './schema'
 import { seedIfEmpty } from './seed'
 import { ensureMonth, ensureMonthsUpToNow } from './recurring'
 import {
@@ -9,6 +9,7 @@ import {
   addExpense,
   addFundMovement,
   addRecurring,
+  completeOnboarding,
   deleteDebt,
   deleteExpense,
   stopRecurring,
@@ -23,9 +24,26 @@ const FEB = new Date(2027, 1, 3)
 let db: FinanzasDB
 let n = 0
 
+/** Datos de ejemplo para las pruebas (sueldo con IESS y 7 gastos fijos). */
+const FIXTURE_RECURRING: Omit<RecurringExpense, 'id'>[] = [
+  { concept: 'Plan celular', amountCents: 2800, category: 'necesidad', day: 1, active: true },
+  { concept: 'Internet', amountCents: 2000, category: 'necesidad', day: 1, active: true },
+  { concept: 'Luz', amountCents: 3000, category: 'necesidad', day: 1, active: true },
+  { concept: 'Seguro', amountCents: 800, category: 'necesidad', day: 1, active: true },
+  { concept: 'Gasolina', amountCents: 3000, category: 'necesidad', day: 1, active: true },
+  { concept: 'Aporte familiar', amountCents: 3000, category: 'necesidad', day: 1, active: true },
+  { concept: 'Streaming', amountCents: 1000, category: 'gusto', day: 1, active: true },
+]
+
+async function seedFixture(database: FinanzasDB, now: Date) {
+  await seedIfEmpty(database, now)
+  await database.settings.update('app', { income: { grossCents: 84300, deductions: [{ label: 'IESS', amountCents: 7560 }] } })
+  await database.recurring.bulkAdd(FIXTURE_RECURRING.map((r) => ({ ...r })))
+}
+
 beforeEach(async () => {
   db = new FinanzasDB(`test-${n++}`)
-  await seedIfEmpty(db, DEC)
+  await seedFixture(db, DEC)
 })
 afterEach(async () => {
   db.close()
@@ -33,19 +51,54 @@ afterEach(async () => {
 })
 
 describe('datos iniciales', () => {
-  it('carga sueldo, IESS y 7 gastos fijos; deudas vacías', async () => {
-    const s = (await db.settings.get('app'))!
-    expect(s.income.grossCents).toBe(84300)
-    expect(s.income.deductions).toEqual([{ label: 'IESS', amountCents: 7560 }])
+  it('una cuenta nueva empieza vacía y sin perfil', async () => {
+    const fresh = new FinanzasDB(`test-fresh-${n++}`)
+    expect(await seedIfEmpty(fresh, DEC)).toBe(true)
+    const s = (await fresh.settings.get('app'))!
+    expect(s.income).toEqual({ grossCents: 0, deductions: [] })
     expect(s.firstMonth).toBe('2026-12')
-    const rec = await db.recurring.toArray()
-    expect(rec).toHaveLength(7)
-    expect(rec.reduce((a, r) => a + r.amountCents, 0)).toBe(15600)
-    expect(await db.debts.count()).toBe(0)
+    expect(s.profile).toBeUndefined()
+    expect(await fresh.recurring.count()).toBe(0)
+    expect(await fresh.debts.count()).toBe(0)
+    fresh.close()
+    await fresh.delete()
   })
   it('no vuelve a cargar si ya existen datos', async () => {
     expect(await seedIfEmpty(db, DEC)).toBe(false)
     expect(await db.recurring.count()).toBe(7)
+  })
+})
+
+describe('cuestionario de bienvenida', () => {
+  it('guarda ingreso, gastos fijos, deudas y perfil, y los aplica al mes actual', async () => {
+    await ensureMonth(db, '2026-12', DEC)
+    await completeOnboarding(
+      db,
+      {
+        profile: { name: 'Ana', dependents: 1, incomeType: 'fijo', goal: 'ahorro' },
+        income: { grossCents: 100000, deductions: [{ label: 'IESS', amountCents: 9450 }] },
+        recurring: [{ concept: 'Arriendo', amountCents: 25000, category: 'necesidad', day: 5 }],
+        debts: [{ creditor: 'Tarjeta', balanceCents: 30000, minPaymentCents: 3000, annualRatePct: 16 }],
+        emergencySavedCents: 12000,
+        settingsPatch: { emergencyMonths: 6, debtExtraCents: 2000 },
+      },
+      '2026-12',
+      DEC,
+    )
+    const s = (await db.settings.get('app'))!
+    expect(s.profile).toMatchObject({ name: 'Ana', dependents: 1, goal: 'ahorro' })
+    expect(s.profile!.completedAt).toBe(DEC.toISOString())
+    expect(s.income.grossCents).toBe(100000)
+    expect(s.emergencySavedCents).toBe(12000)
+    expect(s.emergencyMonths).toBe(6)
+    expect(s.debtExtraCents).toBe(2000)
+    expect((await db.monthIncomes.get('2026-12'))!.grossCents).toBe(100000)
+    expect(await db.recurring.count()).toBe(8)
+    const arriendo = (await db.expenses.where('month').equals('2026-12').toArray()).find((e) => e.concept === 'Arriendo')!
+    expect(arriendo).toMatchObject({ date: '2026-12-05', kind: 'fijo', amountCents: 25000 })
+    const debts = await db.debts.toArray()
+    expect(debts).toHaveLength(1)
+    expect(debts[0].originalBalanceCents).toBe(30000)
   })
 })
 
@@ -165,7 +218,7 @@ describe('respaldo', () => {
     expect(validateBackup(json)).toBeNull()
 
     const other = new FinanzasDB(`test-import-${n++}`)
-    await seedIfEmpty(other, FEB)
+    await seedFixture(other, FEB)
     await importBackup(other, json)
     expect(await other.expenses.count()).toBe(8)
     expect((await other.debts.toArray())[0].balanceCents).toBe(49000)

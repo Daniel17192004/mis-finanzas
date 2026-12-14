@@ -14,6 +14,15 @@ export interface IncomeTemplate {
   deductions: Deduction[]
 }
 
+/** Respuestas del cuestionario inicial del asesor. */
+export interface Profile {
+  name: string
+  dependents: number
+  incomeType: 'fijo' | 'variable'
+  goal: 'deudas' | 'ahorro' | 'meta' | 'orden'
+  completedAt: string
+}
+
 export interface Settings {
   id: 'app'
   rule: BudgetRule
@@ -27,6 +36,8 @@ export interface Settings {
   debtExtraCents: number
   theme: Theme
   createdAt: string
+  /** Sin perfil, la app muestra el cuestionario de bienvenida. */
+  profile?: Profile
 }
 
 /** Ingreso de un mes concreto (copia del sueldo/descuentos vigentes ese mes). */

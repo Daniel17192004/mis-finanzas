@@ -14,6 +14,7 @@ import { Inicio } from './pages/Inicio'
 import { Gastos } from './pages/Gastos'
 import { Deudas } from './pages/Deudas'
 import { Plan } from './pages/Plan'
+import { Onboarding } from './pages/Onboarding'
 
 const TABS: Tab[] = ['inicio', 'gastos', 'deudas', 'plan']
 const tabFromHash = (): Tab => {
@@ -89,6 +90,15 @@ export default function App() {
         <LogoMark width={64} height={64} className="animate-fade rounded-2xl shadow-xl" />
         <p className="text-sm font-semibold text-muted">Mis Finanzas</p>
       </main>
+    )
+  }
+
+  if (!settings.profile) {
+    return (
+      <>
+        <Toaster />
+        <Onboarding settings={settings} onFinish={() => goTo('inicio')} />
+      </>
     )
   }
 
