@@ -9,6 +9,7 @@ import { CATEGORIES, CATEGORY_LABEL } from '../lib/types'
 import { STRATEGY_LABEL } from '../lib/debts'
 import { Alerts } from '../components/Alerts'
 import { AdvisorReport, ScoreRing } from '../components/Advisor'
+import { AdvisorChat } from '../components/AdvisorChat'
 import { Sheet } from '../components/Sheet'
 import { useDiagnosis } from '../hooks/advisor'
 import { HEALTH_LABEL } from '../lib/advisor'
@@ -17,7 +18,7 @@ import { CategoryDonut, HistoryBars } from '../components/Charts'
 import { MonthSwitcher } from '../components/MonthSwitcher'
 import { ArrowDownRight, ArrowUpRight, ChevronRight, FlagIcon } from '../components/icons'
 import { CAT_STYLE } from '../components/catStyle'
-import { Card, LinkButton, PageHeader, ProgressBar, SectionTitle } from '../components/ui'
+import { Card, LinkButton, PageHeader, ProgressBar, SectionTitle, Segmented } from '../components/ui'
 import type { Tab } from '../components/BottomNav'
 
 function greeting(now = new Date()): string {
@@ -58,6 +59,7 @@ export function Inicio({
   const debts = useLiveQuery(() => db.debts.toArray(), [])
   const diagnosis = useDiagnosis(settings)
   const [advisorOpen, setAdvisorOpen] = useState(false)
+  const [advisorTab, setAdvisorTab] = useState<'plan' | 'chat'>('plan')
 
   if (!data) return null
   const s = data.summary
@@ -99,8 +101,28 @@ export function Inicio({
 
       {diagnosis && (
         <Card>
-          <SectionTitle action={<LinkButton onClick={() => setAdvisorOpen(true)}>Ver plan</LinkButton>}>Tu asesor</SectionTitle>
-          <button type="button" onClick={() => setAdvisorOpen(true)} className="flex w-full items-center gap-4 text-left">
+          <SectionTitle
+            action={
+              <LinkButton
+                onClick={() => {
+                  setAdvisorTab('chat')
+                  setAdvisorOpen(true)
+                }}
+              >
+                Pregúntame
+              </LinkButton>
+            }
+          >
+            Tu asesor
+          </SectionTitle>
+          <button
+            type="button"
+            onClick={() => {
+              setAdvisorTab('plan')
+              setAdvisorOpen(true)
+            }}
+            className="flex w-full items-center gap-4 text-left"
+          >
             <ScoreRing score={diagnosis.score} level={diagnosis.level} size={64} />
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-semibold text-muted">Salud financiera: {HEALTH_LABEL[diagnosis.level]}</span>
@@ -198,7 +220,18 @@ export function Inicio({
 
       {advisorOpen && diagnosis && (
         <Sheet title="Tu asesor" onClose={() => setAdvisorOpen(false)}>
-          <AdvisorReport d={diagnosis} />
+          <div className="mb-5">
+            <Segmented
+              ariaLabel="Sección del asesor"
+              value={advisorTab}
+              onChange={setAdvisorTab}
+              options={[
+                { value: 'plan', label: 'Mi plan' },
+                { value: 'chat', label: 'Pregúntame' },
+              ]}
+            />
+          </div>
+          {advisorTab === 'plan' ? <AdvisorReport d={diagnosis} /> : <AdvisorChat settings={settings} diagnosis={diagnosis} />}
         </Sheet>
       )}
     </div>
