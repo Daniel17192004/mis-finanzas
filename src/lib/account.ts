@@ -35,6 +35,20 @@ export function emailToUsername(email: string | undefined | null): string {
   return domain === USER_EMAIL_DOMAIN ? user : email
 }
 
+/**
+ * Nombre para mostrar: primera letra de cada palabra en mayúscula ("daniel" → "Daniel",
+ * "maria jose" → "Maria Jose", "juan_perez" → "Juan Perez"). Lo demás se deja como se escribió.
+ */
+export function displayName(name: string | undefined | null): string {
+  return (name ?? '')
+    .trim()
+    .replace(/[._-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .split(' ')
+    .map((w) => (w ? w[0].toLocaleUpperCase('es') + w.slice(1) : w))
+    .join(' ')
+}
+
 /** Traduce los errores de Supabase Auth a mensajes claros en español. */
 export function authErrorMessage(err: { code?: string; message?: string; status?: number } | null | undefined): string {
   const code = err?.code ?? ''

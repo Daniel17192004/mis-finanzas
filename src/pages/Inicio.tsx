@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { displayName } from '../lib/account'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Settings } from '../db/schema'
 import { useHistory, useMonthData, usePrevMonthSummary } from '../hooks/data'
@@ -18,7 +19,8 @@ import { HEALTH_LABEL } from '../lib/advisor'
 import { BudgetBars } from '../components/BudgetBars'
 import { CategoryDonut, HistoryBars } from '../components/Charts'
 import { MonthSwitcher } from '../components/MonthSwitcher'
-import { ArrowDownRight, ArrowUpRight, CardIcon, ChartIcon, PiggyIcon, PlusIcon, ShieldIcon, SparkIcon, TrendIcon } from '../components/icons'
+import { ArrowDownRight, ArrowUpRight, CardIcon, ChartIcon, DocIcon, PiggyIcon, PlusIcon, ShieldIcon, SparkIcon, TrendIcon, UserIcon } from '../components/icons'
+import { monthInsights } from '../lib/insights'
 import { CAT_STYLE } from '../components/catStyle'
 import { Card, EmptyState, LinkButton, ListRow, PageHeader, ProgressBar, SectionTitle, Segmented } from '../components/ui'
 import type { Tab } from '../components/BottomNav'
@@ -29,6 +31,15 @@ import { detailSummary } from '../lib/bankEmails'
 import { CATEGORY_SINGULAR } from '../lib/types'
 import { todayISO, shortDate } from '../lib/months'
 import type { Expense } from '../db/schema'
+
+/** "Hoy", "Ayer" o la fecha corta. */
+function dayLabel(date: string, today: string): string {
+  if (date === today) return 'Hoy'
+  const y = new Date(`${today}T12:00:00`)
+  y.setDate(y.getDate() - 1)
+  const yesterday = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`
+  return date === yesterday ? 'Ayer' : shortDate(date)
+}
 
 function greeting(now = new Date()): string {
   const h = now.getHours()
@@ -86,7 +97,7 @@ function Home({
   const nav = useNav()
   const data = useMonthData(month, settings)
   const debts = useLiveQuery(() => db.debts.toArray(), [])
-    const diagnosis = useDiagnosis(settings)
+  const diagnosis = useDiagnosis(settings)
   const [editing, setEditing] = useState<Expense | null>(null)
 
   if (!data) return null
@@ -99,11 +110,27 @@ function Home({
     .filter((e) => !isCurrent || e.date <= today)
     .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt ?? 0) - (a.createdAt ?? 0))
     .slice(0, 5)
-  const name = settings.profile?.name?.trim()
+  const name = displayName(settings.profile?.name)
+  // Cuánto puedes gastar al día sin pasarte (solo en el mes actual, con ingreso y saldo).
+  const daysLeft = isCurrent ? monthInsights(data.expenses, month, today).daysLeft : 0
+  const perDay = isCurrent && s.netCents > 0 && s.availableCents > 0 && daysLeft > 0 ? Math.floor(s.availableCents / daysLeft) : null
 
   return (
     <div className="page">
-      <PageHeader subtitle={greeting()} title={name ? `Hola, ${name}` : 'Hola'} />
+      <PageHeader
+        subtitle={greeting()}
+        title={name ? `Hola, ${name}` : 'Hola'}
+        action={
+          <button
+            type="button"
+            onClick={() => goTo('ajustes')}
+            aria-label="Tu perfil y ajustes"
+            className="hero-glow flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[17px] font-extrabold text-hero-ink shadow-[0_6px_16px_-8px_rgba(20,20,18,0.6)] transition active:scale-95"
+          >
+            {name ? name.slice(0, 1) : <UserIcon width={20} height={20} />}
+          </button>
+        }
+      />
       <div className="span-all">
         <MonthSwitcher month={month} onChange={onMonthChange} />
       </div>
@@ -113,6 +140,12 @@ function Home({
         <p className={`num mt-1.5 text-[40px] leading-none font-extrabold tracking-tight lg:text-[46px] ${negative ? 'text-[#f2a093]' : ''}`}>
           {formatMoney(s.availableCents)}
         </p>
+        {perDay !== null && (
+          <p className="num mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-semibold text-hero-ink">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#a9ba6c]" />
+            Puedes gastar {formatMoney(perDay)} al día · {daysLeft === 1 ? 'queda 1 día' : `quedan ${daysLeft} días`}
+          </p>
+        )}
         <div className="mt-4">
           <ProgressBar ratio={s.spentRatio} colorClass="bg-[#a9ba6c]" over={s.spentRatio > 1} track="bg-white/12" />
           <div className="mt-2 flex justify-between text-[11.5px] font-semibold text-hero-muted">
@@ -183,6 +216,7 @@ function Home({
             onClick={() => nav.open('fondo', 'plan')}
           />
         )}
+        <MenuRow icon={DocIcon} tone="sky" title="Conciliar con el banco" detail="Compara tu estado de cuenta en PDF" onClick={() => nav.open('conciliar', 'gastos')} />
       </MenuGroup>
 
       <Card className="!px-0 !pb-1.5">
@@ -200,7 +234,7 @@ function Home({
                 <ListRow
                   barClass={CAT_STYLE[e.category].bar}
                   title={e.concept}
-                  subtitle={`${shortDate(e.date)} · ${e.detail ? detailSummary(e.detail) : CATEGORY_SINGULAR[e.category]}`}
+                  subtitle={`${dayLabel(e.date, today)} · ${e.detail ? detailSummary(e.detail) : CATEGORY_SINGULAR[e.category]}`}
                   amount={formatMoney(e.amountCents)}
                   onClick={() => setEditing(e)}
                 />

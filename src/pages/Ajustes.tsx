@@ -14,7 +14,7 @@ import { MenuGroup, MenuRow, SubPage } from '../components/nav'
 import { useNav } from '../components/navContext'
 import { useSession } from '../cloud/useAuth'
 import { useSyncStatus } from '../cloud/useSyncStatus'
-import { emailToUsername } from '../lib/account'
+import { displayName, emailToUsername } from '../lib/account'
 import { autolockOn, getLockConfig, useLockVersion } from '../security/lock'
 import { checkForUpdate } from '../pwa/update'
 import { consumeGmailOpenFlag } from '../cloud/gmail'
@@ -131,7 +131,7 @@ export function Ajustes({ settings }: { settings: Settings }) {
     case 'seguridad':
       return (
         <SubPage title="Seguridad" subtitle="Protege tu información como en la app del banco.">
-          <SecurityCard label={settings.profile?.name ?? ''} />
+          <SecurityCard label={displayName(settings.profile?.name)} />
         </SubPage>
       )
     case 'apariencia':
@@ -161,7 +161,7 @@ export function Ajustes({ settings }: { settings: Settings }) {
       )
   }
 
-  const user = session?.user.email ? emailToUsername(session.user.email) : settings.profile?.name ?? 'Tú'
+  const user = displayName(session?.user.email ? emailToUsername(session.user.email) : settings.profile?.name) || 'Tú'
   const st = SYNC_TEXT[sync] ?? SYNC_TEXT.idle
   const faceId = getLockConfig() !== null
   const lockText = faceId ? 'Face ID activado' : autolockOn() ? 'Contraseña al volver a la app' : 'Sin bloqueo'

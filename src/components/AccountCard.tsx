@@ -3,7 +3,7 @@ import { cloudEnabled } from '../cloud/client'
 import { signOutAndClear } from '../cloud/sync'
 import { useSession } from '../cloud/useAuth'
 import { useSyncStatus } from '../cloud/useSyncStatus'
-import { emailToUsername } from '../lib/account'
+import { displayName, emailToUsername } from '../lib/account'
 import { Button, Card, SectionTitle } from './ui'
 import { Sheet } from './Sheet'
 import { ChangePasswordForm } from './ChangePasswordForm'
@@ -43,10 +43,10 @@ export function AccountCard() {
       <SectionTitle>Tu cuenta</SectionTitle>
       <div className="flex items-center gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-lg font-extrabold text-on-primary uppercase">
-          {emailToUsername(session.user.email).slice(0, 1)}
+          {displayName(emailToUsername(session.user.email)).slice(0, 1)}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-bold">{emailToUsername(session.user.email)}</p>
+          <p className="truncate font-bold">{displayName(emailToUsername(session.user.email))}</p>
           <p className="flex items-center gap-1.5 text-xs text-muted">
             <span className={`h-2 w-2 rounded-full ${st.dot}`} />
             {st.text}

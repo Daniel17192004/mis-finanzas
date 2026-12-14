@@ -15,7 +15,8 @@ import { CAT_STYLE } from '../components/catStyle'
 import { Button, Card, EmptyState, ListRow, PageHeader, SectionTitle } from '../components/ui'
 import { resumeRecurring } from '../db/actions'
 import { showToast, toastError } from '../components/toast'
-import { CalendarIcon, PlusIcon, WalletIcon } from '../components/icons'
+import { CalendarIcon, DocIcon, PlusIcon, WalletIcon } from '../components/icons'
+import { Reconcile } from '../components/Reconcile'
 import { MenuGroup, MenuRow, SubPage } from '../components/nav'
 import { useNav } from '../components/navContext'
 
@@ -66,6 +67,14 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
       )}
     </>
   )
+
+  if (nav.sub === 'conciliar') {
+    return (
+      <SubPage title="Conciliar con el banco" subtitle="Compara el estado de cuenta del mes con lo que registraste en Olivo.">
+        <Reconcile />
+      </SubPage>
+    )
+  }
 
   if (nav.sub === 'fijos') {
     return (
@@ -165,6 +174,7 @@ export function Gastos({ settings, month, onMonthChange }: { settings: Settings;
           value={active.length > 0 ? formatMoney(fixedTotal) : undefined}
           onClick={() => nav.open('fijos')}
         />
+        <MenuRow icon={DocIcon} tone="sky" title="Conciliar con el banco" detail="Sube tu estado de cuenta en PDF" onClick={() => nav.open('conciliar')} />
       </MenuGroup>
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Filtrar por categoría">

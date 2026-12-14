@@ -4,7 +4,7 @@ import { biometricErrorMessage } from '../lib/applock'
 import { biometricAvailable, enrollBiometric, verifyBiometric } from '../security/biometric'
 import { checkLocalPassword, getLockConfig, rememberPassword, setLockConfig, unlockApp } from '../security/lock'
 import { signOutAndClear } from '../cloud/sync'
-import { emailToUsername } from '../lib/account'
+import { displayName, emailToUsername } from '../lib/account'
 import { LogoMark } from './icons'
 import { Button, Field, LinkButton, TextInput } from './ui'
 
@@ -64,7 +64,7 @@ export function LockScreen() {
     if (!cloudEnabled) return
     supabase()
       .auth.getSession()
-      .then(({ data }) => setUsername(emailToUsername(data.session?.user.email)))
+      .then(({ data }) => setUsername(displayName(emailToUsername(data.session?.user.email))))
       .catch(() => {})
   }, [])
 

@@ -47,6 +47,8 @@ export default defineConfig({
           groups: [
             { name: 'charts', test: /node_modules[\\/](recharts|d3-|victory-vendor|@reduxjs|immer|reselect|react-redux|decimal\.js|es-toolkit)/ },
             { name: 'exceljs', test: /node_modules[\\/]exceljs/ },
+            // Lector de PDF (conciliar con el banco): solo se descarga al usarlo.
+            { name: 'pdfjs', test: /node_modules[\\/]pdfjs-dist/ },
             { name: 'vendor', test: /node_modules/ },
           ],
         },

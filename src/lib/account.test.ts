@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { authErrorMessage, emailToUsername, usernameToEmail, validatePassword, validateUsername } from './account'
+import { authErrorMessage, displayName, emailToUsername, usernameToEmail, validatePassword, validateUsername } from './account'
 import { decideSync, EMPTY_SYNC_STATE, hashText, parseSyncState, type SyncState } from './sync'
 
 describe('usuario y contraseña', () => {
@@ -57,5 +57,17 @@ describe('sincronización', () => {
     expect(parseSyncState(null)).toEqual(EMPTY_SYNC_STATE)
     expect(parseSyncState('{roto')).toEqual(EMPTY_SYNC_STATE)
     expect(parseSyncState(JSON.stringify(mine({ dirtyAt: 5 })))).toEqual(mine({ dirtyAt: 5 }))
+  })
+})
+
+describe('displayName', () => {
+  it('pone en mayúscula la primera letra de cada palabra', () => {
+    expect(displayName('daniel')).toBe('Daniel')
+    expect(displayName('maria')).toBe('Maria')
+    expect(displayName('  maria   jose ')).toBe('Maria Jose')
+    expect(displayName('juan_perez.2')).toBe('Juan Perez 2')
+    expect(displayName('ñusta')).toBe('Ñusta')
+    expect(displayName('María')).toBe('María')
+    expect(displayName(undefined)).toBe('')
   })
 })

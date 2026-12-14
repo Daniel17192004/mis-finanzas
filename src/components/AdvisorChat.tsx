@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { displayName } from '../lib/account'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Settings } from '../db/schema'
 import { useMonthData } from '../hooks/data'
@@ -26,7 +27,7 @@ export function AdvisorChat({ settings, diagnosis }: { settings: Settings; diagn
   const [msgs, setMsgs] = useState<Msg[]>([
     {
       from: 'asesor',
-      text: `Hola${settings.profile?.name ? `, ${settings.profile.name}` : ''}. Pregúntame lo que quieras de esta lista, o escribe el precio de algo y te digo si te alcanza.`,
+      text: `Hola${settings.profile?.name?.trim() ? `, ${displayName(settings.profile.name)}` : ''}. Pregúntame lo que quieras de esta lista, o escribe el precio de algo y te digo si te alcanza.`,
     },
   ])
   const [price, setPrice] = useState('')
