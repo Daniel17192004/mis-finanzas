@@ -474,6 +474,8 @@ export type GmailImportItem =
   | { sourceId: string; action: 'income'; income: { concept: string; amountCents: number; date: string; detail?: MovementDetail } }
   | { sourceId: string; action: 'salary'; month: string; netCents: number }
   | { sourceId: string; action: 'savings'; concept: string; amountCents: number; day: number }
+  /** Compra con tarjeta que se difirió: se registra como compra diferida (sus cuotas son los gastos), no como un gasto. */
+  | { sourceId: string; action: 'installment'; installment: InstallmentInput; currentMonth: string }
 
 /**
  * Guarda lo elegido al revisar los correos. Cada correo queda marcado como
@@ -483,7 +485,16 @@ export type GmailImportItem =
 export async function saveGmailImport(database: FinanzasDB, items: GmailImportItem[]): Promise<number> {
   return database.transaction(
     'rw',
-    [database.importedEmails, database.expenses, database.extraIncomes, database.monthIncomes, database.settings, database.recurring],
+    [
+      database.importedEmails,
+      database.expenses,
+      database.extraIncomes,
+      database.monthIncomes,
+      database.settings,
+      database.recurring,
+      database.installments,
+      database.initializedMonths,
+    ],
     async () => {
       let saved = 0
       for (const it of items) {
@@ -516,6 +527,9 @@ export async function saveGmailImport(database: FinanzasDB, items: GmailImportIt
           const data = { concept: it.concept, amountCents: it.amountCents, day: it.day, category: 'deuda_ahorro' as const, active: true }
           if (existing) await database.recurring.update(existing.id!, data)
           else await database.recurring.add(data)
+          saved++
+        } else if (it.action === 'installment') {
+          await addInstallment(database, it.installment, it.currentMonth)
           saved++
         }
         await database.importedEmails.put({ id: it.sourceId, at: Date.now() })

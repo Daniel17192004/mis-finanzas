@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   committedByMonth,
+  deferDefaults,
+  matchInstallment,
   cuotaForMonth,
   cuotaLevel,
   freeOfInstallmentsMonth,
@@ -68,5 +70,30 @@ describe('cuotas de compras diferidas', () => {
     expect(cuotaLevel(15000, 100000)).toBe('cuidado')
     expect(cuotaLevel(25000, 100000)).toBe('peligro')
     expect(cuotaLevel(100, 0)).toBe('peligro')
+  })
+})
+
+describe('matchInstallment', () => {
+  const list = [
+    { id: 1, totalCents: 600_00, firstMonth: '2026-11' },
+    { id: 2, totalCents: 1200_00, firstMonth: '2027-03' },
+  ]
+  it('encuentra el diferido de la misma compra', () => {
+    expect(matchInstallment({ amountCents: 600_00, date: '2026-10-20' }, list)?.id).toBe(1)
+    expect(matchInstallment({ amountCents: 600_50, date: '2026-11-02' }, list)?.id).toBe(1)
+    // 1 % de $1.200 = $12
+    expect(matchInstallment({ amountCents: 1210_00, date: '2027-02-15' }, list)?.id).toBe(2)
+  })
+  it('no confunde montos distintos ni fechas lejanas', () => {
+    expect(matchInstallment({ amountCents: 610_00, date: '2026-10-20' }, list)).toBeUndefined()
+    expect(matchInstallment({ amountCents: 600_00, date: '2026-07-20' }, list)).toBeUndefined()
+    expect(matchInstallment({ amountCents: 600_00, date: '2026-12-01' }, list)).toBeUndefined()
+  })
+})
+
+describe('deferDefaults', () => {
+  it('primera cuota el mes siguiente, mismo día hasta 28', () => {
+    expect(deferDefaults('2026-12-14')).toEqual({ firstMonth: '2027-01', day: 14 })
+    expect(deferDefaults('2026-01-31')).toEqual({ firstMonth: '2026-02', day: 28 })
   })
 })

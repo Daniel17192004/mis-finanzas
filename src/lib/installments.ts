@@ -121,3 +121,23 @@ export function cuotaLevel(cuotasCents: number, netCents: number): CuotaLevel {
   const ratio = cuotasCents / netCents
   return ratio <= 0.1 ? 'ok' : ratio <= 0.2 ? 'cuidado' : 'peligro'
 }
+
+/**
+ * Busca una compra diferida ya registrada que corresponda a una compra con tarjeta
+ * (para no contarla dos veces si llega por Gmail). Coincide si el valor es casi igual
+ * (hasta $1 o 1 % de diferencia) y la primera cuota cae entre el mes de la compra y 2 meses después.
+ */
+export function matchInstallment<T extends { totalCents: number; firstMonth: MonthKey }>(purchase: { amountCents: number; date: string }, list: T[]): T | undefined {
+  const month = purchase.date.slice(0, 7)
+  const tolerance = Math.max(100, Math.round(purchase.amountCents * 0.01))
+  return list.find((i) => {
+    if (Math.abs(i.totalCents - purchase.amountCents) > tolerance) return false
+    const gap = monthsBetween(month, i.firstMonth)
+    return gap >= 0 && gap <= 2
+  })
+}
+
+/** Primera cuota y día de cobro sugeridos para diferir una compra: el mes siguiente, el mismo día (máx. 28). */
+export function deferDefaults(purchaseDate: string): { firstMonth: MonthKey; day: number } {
+  return { firstMonth: addMonths(purchaseDate.slice(0, 7), 1), day: Math.min(28, Number(purchaseDate.slice(8, 10)) || 1) }
+}

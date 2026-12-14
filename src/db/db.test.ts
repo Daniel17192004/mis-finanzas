@@ -395,4 +395,20 @@ describe('importar desde Gmail', () => {
     expect(await saveGmailImport(db, items)).toBe(0)
     expect(await db.expenses.filter((e) => e.sourceId === 'a').count()).toBe(1)
   })
+
+  it('una compra diferida desde Gmail se guarda como diferido y no como gasto', async () => {
+    await ensureMonth(db, '2026-12', DEC)
+    const installment = { concept: 'Celular', card: 'Banco Bolivariano *061', category: 'gusto' as const, totalCents: 90000, months: 12, ratePct: 0, firstMonth: '2026-12', day: 10 }
+    expect(await saveGmailImport(db, [{ sourceId: 'g', action: 'installment', installment, currentMonth: '2026-12' }])).toBe(1)
+    const list = await db.installments.toArray()
+    expect(list).toMatchObject([{ concept: 'Celular', totalCents: 90000, months: 12 }])
+    // Solo la cuota del mes es gasto, no los $900.
+    const dec = await db.expenses.where('month').equals('2026-12').filter((e) => e.installmentId === list[0].id).toArray()
+    expect(dec).toMatchObject([{ amountCents: 7500, concept: 'Celular (cuota 1/12)' }])
+    expect(await db.expenses.filter((e) => e.amountCents === 90000).count()).toBe(0)
+    expect(await db.importedEmails.get('g')).toBeTruthy()
+    // No se repite.
+    expect(await saveGmailImport(db, [{ sourceId: 'g', action: 'installment', installment, currentMonth: '2026-12' }])).toBe(0)
+    expect(await db.installments.count()).toBe(1)
+  })
 })

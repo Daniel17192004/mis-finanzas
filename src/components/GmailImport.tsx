@@ -4,7 +4,9 @@ import { saveGmailImport, type GmailImportItem } from '../db/actions'
 import { connectGmail, fetchBankEmails, gmailConfigured, GmailAuthError, hasGmailToken, type FoundEmail } from '../cloud/gmail'
 import { markOwnTransfers, MOVEMENT_LABEL, suggestCategory, suggestConcept, type BankMovement } from '../lib/bankEmails'
 import { centsToInput, formatMoney } from '../lib/money'
-import { monthLabel, shortDate } from '../lib/months'
+import { currentMonthKey, monthLabel, shortDate } from '../lib/months'
+import { deferDefaults, installmentCost, matchInstallment } from '../lib/installments'
+import { COMMON_TERMS, MAX_CONSUMER_RATE_PCT } from '../lib/bankRules'
 import { computeNetIncome } from '../lib/income'
 import type { Category } from '../lib/types'
 import { validateAmount, validateText } from '../lib/validation'
@@ -27,6 +29,10 @@ interface Row {
   category: Category
   /** Solo para el rol de pagos: neto recibido. */
   net: string
+  /** Compra con tarjeta que se difirió: cuotas e interés anual (texto). */
+  defer?: { months: number; rate: string }
+  /** Compra diferida ya registrada que parece ser esta misma compra. */
+  matched?: string
 }
 
 type Phase = { name: 'connect'; error?: string } | { name: 'waiting' } | { name: 'loading'; done: number; total: number } | { name: 'review' } | { name: 'error'; message: string }
@@ -48,6 +54,7 @@ export function GmailImport({ settings, onDone }: { settings: Settings; onDone: 
       const recent = await db.expenses.orderBy('date').reverse().limit(300).toArray()
       const learned = new Map(recent.map((e) => [e.concept.toLowerCase(), e.category] as const).reverse())
       markOwnTransfers(found.map((f) => f.parsed))
+      const installments = await db.installments.toArray()
       const next: Row[] = []
       for (const email of found) {
         const p = email.parsed
@@ -61,9 +68,11 @@ export function GmailImport({ settings, onDone }: { settings: Settings; onDone: 
         } else {
           const concept = suggestConcept(p)
           const category = learned.get(concept.toLowerCase()) ?? suggestCategory(p.detail)
+          // Si ya está registrada como compra diferida, sus cuotas ya son los gastos: no se suma otra vez.
+          const matched = p.direction === 'out' && p.detail.type === 'compra' ? matchInstallment(p, installments)?.concept : undefined
           // Entre tus cuentas o retiros de efectivo: se proponen desmarcados (no son gastos en sí).
-          const selected = !p.own && p.detail.type !== 'retiro'
-          next.push({ email, selected, concept, category, net: '' })
+          const selected = !p.own && p.detail.type !== 'retiro' && !matched
+          next.push({ email, selected, concept, category, net: '', matched })
         }
       }
       setRows(next)
@@ -103,6 +112,18 @@ export function GmailImport({ settings, onDone }: { settings: Settings; onDone: 
       if (!c.ok) return toastError(new Error(c.error))
       if (p.kind === 'savings') {
         items.push({ sourceId, action: 'savings', concept: c.value, amountCents: p.amountCents, day: p.day })
+        continue
+      }
+      if (p.direction === 'out' && r.defer) {
+        const rate = Number(r.defer.rate.replace(',', '.') || '0')
+        if (!Number.isFinite(rate) || rate < 0 || rate > 60) return toastError(new Error(`Revisa el interés de "${c.value}" (0 a 60 %).`))
+        const card = [p.detail.bank, p.detail.account ? `*${p.detail.account.replace(/^\*/, '')}` : ''].filter(Boolean).join(' ').slice(0, 40) || undefined
+        items.push({
+          sourceId,
+          action: 'installment',
+          currentMonth: currentMonthKey(),
+          installment: { concept: c.value, card, category: r.category, totalCents: p.amountCents, months: r.defer.months, ratePct: rate, ...deferDefaults(p.date) },
+        })
         continue
       }
       if (p.direction === 'in') {
@@ -338,6 +359,12 @@ function RowView({ row, onChange }: { row: Row; onChange: (p: Partial<Row>) => v
           <Segmented ariaLabel="Categoría" value={row.category} options={categoryOptions} onChange={(c) => onChange({ category: c })} />
         )}
         <MovementDetailView detail={m.detail} compact />
+        {row.matched && (
+          <p className="rounded-lg bg-warn-soft px-2.5 py-1.5 text-xs text-warn-ink">
+            Parece ser tu compra diferida “{row.matched}”: sus cuotas ya se cuentan cada mes. Márcala solo si es otra compra.
+          </p>
+        )}
+        {!isIncome && m.detail.type === 'compra' && row.selected && <DeferOption row={row} amountCents={m.amountCents} onChange={onChange} />}
         {m.own && (
           <p className="text-xs text-muted">
             {m.detail.type === 'ahorro'
@@ -349,6 +376,66 @@ function RowView({ row, onChange }: { row: Row; onChange: (p: Partial<Row>) => v
           <p className="text-xs text-muted">Márcalo si no vas a registrar en qué gastas ese efectivo.</p>
         )}
       </div>
+    </div>
+  )
+}
+
+function DeferOption({ row, amountCents, onChange }: { row: Row; amountCents: number; onChange: (p: Partial<Row>) => void }) {
+  const d = row.defer
+  const rate = d ? Number(d.rate.replace(',', '.') || '0') : 0
+  const cost = d && Number.isFinite(rate) && rate >= 0 && rate <= 60 ? installmentCost(amountCents, d.months, rate) : null
+  return (
+    <div className="rounded-xl bg-subtle/70 p-2.5">
+      <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+        <input
+          type="checkbox"
+          checked={!!d}
+          onChange={(e) => onChange({ defer: e.target.checked ? { months: 3, rate: '0' } : undefined })}
+          className="h-4.5 w-4.5 accent-[var(--accent)]"
+        />
+        La diferí (la pago en cuotas)
+      </label>
+      {d && (
+        <div className="mt-2 space-y-2">
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Cuotas">
+            {COMMON_TERMS.map((n) => (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={d.months === n}
+                onClick={() => onChange({ defer: { ...d, months: n } })}
+                className={`rounded-full px-2.5 py-1 text-xs font-bold ring-1 transition ${d.months === n ? 'bg-primary text-on-primary ring-primary' : 'bg-surface text-ink-2 ring-line'}`}
+              >
+                {n} meses
+              </button>
+            ))}
+          </div>
+          <label className="flex items-center gap-2 text-xs text-muted">
+            <span className="flex-1">Interés anual (0 = sin intereses)</span>
+            <span className="w-20 shrink-0">
+              <TextInput
+                inputMode="decimal"
+                value={d.rate}
+                onChange={(e) => onChange({ defer: { ...d, rate: e.target.value } })}
+                aria-label="Interés anual"
+                className="py-1.5 text-sm"
+              />
+            </span>
+            %
+          </label>
+          {cost ? (
+            <p className="num text-xs text-ink-2">
+              Cuota de unos <strong>{formatMoney(cost.monthlyCents)}</strong> al mes desde el mes siguiente a la compra
+              {cost.interestCents > 0 ? `; pagarás ${formatMoney(cost.interestCents)} de intereses` : ''}. Se guarda en Deudas → Compras diferidas y cada cuota
+              cuenta como gasto (no la compra completa).
+              {rate > MAX_CONSUMER_RATE_PCT && <span className="block font-semibold text-danger">Ese interés pasa el tope del Banco Central ({String(MAX_CONSUMER_RATE_PCT).replace('.', ',')} %).</span>}
+            </p>
+          ) : (
+            <p className="text-xs text-danger">Revisa el interés (0 a 60 %).</p>
+          )}
+        </div>
+      )}
     </div>
   )
 }
