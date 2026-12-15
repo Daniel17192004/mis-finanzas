@@ -34,6 +34,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2}'],
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/privacidad/],
+        // Solo la raíz es Olivo. Otras apps del mismo dominio (por ejemplo /mide-app/) no deben abrir Olivo.
+        navigateFallbackAllowlist: [/^\/(index\.html)?(\?.*)?$/],
       },
     }),
   ],
