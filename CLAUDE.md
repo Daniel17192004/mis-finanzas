@@ -25,6 +25,7 @@ Nunca incluir contraseñas ni claves secretas: esas las guarda Daniel.
 
 - Publicada en https://olivoapp.github.io (repo `olivoapp/olivoapp.github.io`, rama `main`, workflow `.github/workflows/deploy.yml` hacia GitHub Pages).
 - El link viejo (daniel17192004.github.io/mis-finanzas) ya no funciona.
+- El service worker de Olivo (`vite.config.ts`, `navigateFallbackAllowlist`) solo responde en la raíz: así no tapa otras apps del mismo dominio, como TALENT ASSESS en `/mide-app/` (antes salían en blanco en los teléfonos con Olivo). No quitarlo.
 - El nombre interno `mis-finanzas` (base de datos IndexedDB en `src/db/schema.ts` y `BACKUP_APP` en `src/db/backup.ts`) **no se cambia**: si se cambia, se pierden los datos guardados en el teléfono y los respaldos viejos dejan de importarse.
 - Dólares con formato de Ecuador (`$1.234,56`). Los montos se guardan en **centavos** (enteros).
 
