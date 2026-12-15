@@ -13,6 +13,7 @@ import { CAT_STYLE } from '../components/catStyle'
 import { Sheet } from '../components/Sheet'
 import { Goals } from '../components/Goals'
 import { InvestAgentScreen, InvestMenuRow } from '../components/InvestAgent'
+import { SriExpenses, SriMenuRow } from '../components/SriExpenses'
 import { MenuGroup, MenuRow, SubPage } from '../components/nav'
 import { useNav } from '../components/navContext'
 import { IncomeIcon, PiggyIcon, ShieldIcon, SlidersIcon } from '../components/icons'
@@ -468,6 +469,12 @@ export function Plan({ settings }: { settings: Settings }) {
       )
     case 'invertir':
       return <InvestAgentScreen settings={settings} />
+    case 'sri':
+      return (
+        <SubPage title="Gastos personales" subtitle="Tus facturas del año para el SRI y cuánto te rebajan del Impuesto a la Renta.">
+          <SriExpenses settings={settings} />
+        </SubPage>
+      )
   }
 
   const rule = settings.rule
@@ -527,6 +534,10 @@ export function Plan({ settings }: { settings: Settings }) {
           onClick={() => nav.open('metas')}
         />
         <InvestMenuRow settings={settings} />
+      </MenuGroup>
+
+      <MenuGroup title="Impuestos">
+        <SriMenuRow settings={settings} onClick={() => nav.open('sri')} />
       </MenuGroup>
     </div>
   )

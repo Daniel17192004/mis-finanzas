@@ -25,6 +25,7 @@ import {
   deleteInstallment,
 } from './actions'
 import { exportBackup, exportExpensesCsv, importBackup, validateBackup } from './backup'
+import { saveInvoices, setInvoiceCategory } from './invoices'
 
 const DEC = new Date(2026, 11, 14) // 14 de diciembre de 2026
 const FEB = new Date(2027, 1, 3)
@@ -410,5 +411,62 @@ describe('importar desde Gmail', () => {
     // No se repite.
     expect(await saveGmailImport(db, [{ sourceId: 'g', action: 'installment', installment, currentMonth: '2026-12' }])).toBe(0)
     expect(await db.installments.count()).toBe(1)
+  })
+})
+
+describe('facturas del SRI', () => {
+  let d: FinanzasDB
+  beforeEach(() => {
+    d = new FinanzasDB(`sri-${Math.random()}`)
+  })
+  afterEach(async () => {
+    d.close()
+    await d.delete()
+  })
+  const inv = (id: string, supplier: string, ruc = '1790000000001') => ({
+    id,
+    number: '001-001-000000001',
+    date: '2026-12-05',
+    ruc,
+    supplier,
+    buyerId: '0900000000',
+    buyerName: 'CLIENTE DE PRUEBA',
+    baseCents: 1000,
+    ivaCents: 150,
+    totalCents: 1150,
+    items: '',
+    consumidorFinal: false,
+  })
+
+  it('guarda con rubro sugerido, sin duplicar y recordando los correos', async () => {
+    const r1 = await saveInvoices(d, [inv('A', 'Farmacia Prueba'), inv('A', 'Farmacia Prueba'), inv('B', 'Comercial XYZ', '1790000000002')], 'gmail', ['m1'])
+    expect(r1).toEqual({ added: 2, existing: 1 })
+    expect((await d.invoices.get('A'))?.category).toBe('salud')
+    expect((await d.invoices.get('B'))?.category).toBe('pendiente')
+    expect(await d.importedEmails.get('sri:m1')).toBeDefined()
+    await setInvoiceCategory(d, 'A', 'alimentacion')
+    const r2 = await saveInvoices(d, [inv('A', 'Farmacia Prueba')], 'archivo')
+    expect(r2).toEqual({ added: 0, existing: 1 })
+    expect((await d.invoices.get('A'))?.category).toBe('alimentacion')
+  })
+
+  it('cambia el rubro de todas las facturas del mismo proveedor', async () => {
+    await saveInvoices(d, [inv('A', 'Comercial XYZ'), inv('B', 'Comercial XYZ'), inv('C', 'Otro', '1790000000009')], 'archivo')
+    expect(await setInvoiceCategory(d, 'A', 'vestimenta', true)).toBe(2)
+    expect((await d.invoices.get('B'))?.category).toBe('vestimenta')
+    expect((await d.invoices.get('C'))?.category).toBe('pendiente')
+  })
+
+  it('las facturas entran en el respaldo y un respaldo viejo sin facturas se importa', async () => {
+    await seedIfEmpty(d)
+    await saveInvoices(d, [inv('A', 'Farmacia Prueba')], 'archivo')
+    const file = await exportBackup(d)
+    expect(file.data.invoices).toHaveLength(1)
+    const old = { ...file, data: { ...file.data } } as typeof file
+    delete (old.data as Partial<typeof file.data>).invoices
+    await importBackup(d, old)
+    expect(await d.invoices.count()).toBe(0)
+    await importBackup(d, file)
+    expect(await d.invoices.count()).toBe(1)
   })
 })

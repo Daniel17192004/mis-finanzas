@@ -2,6 +2,7 @@ import type { RiskAnswers } from '../lib/investPlan'
 import Dexie, { type EntityTable } from 'dexie'
 import type { BudgetRule, Category } from '../lib/types'
 import type { MovementDetail } from '../lib/bankEmails'
+import type { SriCategory } from '../lib/sriInvoice'
 
 export type { MovementDetail }
 
@@ -44,6 +45,9 @@ export interface Settings {
   profile?: Profile
   /** Respuestas del perfil de inversión (agente de inversión → Plan). */
   investProfile?: RiskAnswers
+  /** Gastos personales SRI: cargas familiares (0 a 5 o más) y si hay discapacidad o enfermedad catastrófica. */
+  sriCargas?: number
+  sriSpecial?: boolean
 }
 
 /** Ingreso de un mes concreto (copia del sueldo/descuentos vigentes ese mes). */
@@ -163,6 +167,28 @@ export interface Installment {
   createdAt: number
 }
 
+/** Factura electrónica del SRI (gastos personales). El id es la clave de acceso. */
+export interface Invoice {
+  id: string
+  number: string
+  date: string
+  ruc: string
+  supplier: string
+  buyerId: string
+  buyerName: string
+  /** Sin IVA ni ICE (lo que cuenta para gastos personales). */
+  baseCents: number
+  ivaCents: number
+  totalCents: number
+  items: string
+  consumidorFinal: boolean
+  approx?: boolean
+  category: SriCategory
+  /** De dónde vino: correo, archivo XML o reporte de SRI en línea. */
+  source: 'gmail' | 'archivo' | 'reporte'
+  createdAt: number
+}
+
 /** Correos de Gmail ya revisados (importados u omitidos), para no proponerlos de nuevo. */
 export interface ImportedEmail {
   id: string
@@ -182,6 +208,7 @@ export class FinanzasDB extends Dexie {
   importedEmails!: EntityTable<ImportedEmail, 'id'>
   goals!: EntityTable<Goal, 'id'>
   installments!: EntityTable<Installment, 'id'>
+  invoices!: EntityTable<Invoice, 'id'>
 
   constructor(name = 'mis-finanzas') {
     super(name)
@@ -202,6 +229,7 @@ export class FinanzasDB extends Dexie {
       installments: '++id',
       expenses: '++id, month, date, recurringId, debtPaymentId, fundMovementId, goalId, installmentId',
     })
+    this.version(5).stores({ invoices: 'id, date' })
   }
 }
 
@@ -218,6 +246,7 @@ export const TABLE_NAMES = [
   'importedEmails',
   'goals',
   'installments',
+  'invoices',
 ] as const
 
 export type TableName = (typeof TABLE_NAMES)[number]

@@ -33,6 +33,7 @@ const RESULT_KEY = 'olivo-gmail-result'
 /** Marca de "salí a Google con la app desbloqueada" (un solo uso, 10 minutos). */
 export const GMAIL_PASS_KEY = 'olivo-gmail-pass'
 const CHANNEL = 'olivo-gmail'
+const RETURN_KEY = 'olivo-gmail-return'
 
 function authUrl(state: string): string {
   const params = new URLSearchParams({
@@ -56,10 +57,13 @@ export function isIosHomeScreenApp(): boolean {
  * la ventana guarda el permiso y avisa a la app (misma memoria del navegador).
  * Si el navegador bloquea la ventana, se usa la página completa.
  */
-export function connectGmail(): Promise<void> {
+export function connectGmail(returnTo?: string): Promise<void> {
   const id = crypto.randomUUID()
   localStorage.removeItem(RESULT_KEY)
   const goInPage = () => {
+    // A dónde volver después de Google (por defecto, Ajustes con la importación abierta).
+    if (returnTo) localStorage.setItem(RETURN_KEY, returnTo)
+    else localStorage.removeItem(RETURN_KEY)
     // Misma ventana: Google se abre dentro de Olivo y vuelve a Olivo con el permiso.
     // Al volver no se pide Face ID otra vez (ver GMAIL_PASS_KEY en security/lock.ts).
     localStorage.setItem(STATE_KEY, id)
@@ -140,8 +144,12 @@ export function captureGmailRedirect(): 'popup' | 'page' | null {
     setTimeout(() => window.close(), 300)
     return 'popup'
   }
-  if (token && valid) sessionStorage.setItem('olivo-gmail-open', '1')
-  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#ajustes`)
+  const back = localStorage.getItem(RETURN_KEY)
+  localStorage.removeItem(RETURN_KEY)
+  // Solo rutas de la app (por ejemplo "plan/sri"); si no, Ajustes con la importación abierta.
+  const route = back && /^[a-z]+(\/[a-z]+)?$/.test(back) ? back : null
+  if (token && valid && !route) sessionStorage.setItem('olivo-gmail-open', '1')
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${route ?? 'ajustes'}`)
   return 'page'
 }
 
@@ -205,8 +213,9 @@ async function api<T>(path: string): Promise<T> {
 
 interface Part {
   mimeType?: string
+  filename?: string
   headers?: { name: string; value: string }[]
-  body?: { data?: string }
+  body?: { data?: string; attachmentId?: string; size?: number }
   parts?: Part[]
 }
 interface Message {
@@ -281,4 +290,61 @@ export async function fetchBankEmails(
     onProgress?.(done, ids.length)
   }
   return out.sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime())
+}
+
+/** Adjuntos .xml de un correo (facturas electrónicas). */
+function xmlParts(p: Part, out: Part[] = []): Part[] {
+  if (p.filename && /\.xml$/i.test(p.filename) && (p.body?.size ?? 0) < 2_000_000) out.push(p)
+  for (const child of p.parts ?? []) xmlParts(child, out)
+  return out
+}
+
+export interface FoundInvoiceEmail {
+  id: string
+  xmls: string[]
+}
+
+/**
+ * Busca correos con facturas electrónicas (adjunto XML) desde `since` y baja sus XML.
+ * Solo lee los adjuntos .xml; los correos ya revisados (`skipIds`) no se vuelven a abrir.
+ */
+export async function fetchInvoiceEmails(
+  since: Date,
+  skipIds: Set<string>,
+  onProgress?: (done: number, total: number) => void,
+): Promise<FoundInvoiceEmail[]> {
+  const after = `${since.getFullYear()}/${since.getMonth() + 1}/${since.getDate()}`
+  const ids: string[] = []
+  let pageToken: string | undefined
+  do {
+    const q = new URLSearchParams({ q: `filename:xml after:${after}`, maxResults: '100' })
+    if (pageToken) q.set('pageToken', pageToken)
+    const page = await api<{ messages?: { id: string }[]; nextPageToken?: string }>(`/messages?${q}`)
+    for (const m of page.messages ?? []) if (!skipIds.has(m.id)) ids.push(m.id)
+    pageToken = page.nextPageToken
+  } while (pageToken && ids.length < 600)
+
+  const out: FoundInvoiceEmail[] = []
+  let done = 0
+  onProgress?.(0, ids.length)
+  for (let i = 0; i < ids.length; i += 5) {
+    const batch = await Promise.all(
+      ids.slice(i, i + 5).map(async (id) => {
+        const m = await api<Message>(`/messages/${id}?format=full`)
+        const xmls: string[] = []
+        for (const part of xmlParts(m.payload)) {
+          if (part.body?.data) xmls.push(decodeBase64Url(part.body.data))
+          else if (part.body?.attachmentId) {
+            const att = await api<{ data?: string }>(`/messages/${id}/attachments/${part.body.attachmentId}`)
+            if (att.data) xmls.push(decodeBase64Url(att.data))
+          }
+        }
+        return { id, xmls }
+      }),
+    )
+    out.push(...batch)
+    done += batch.length
+    onProgress?.(done, ids.length)
+  }
+  return out
 }
